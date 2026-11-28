@@ -12,8 +12,9 @@ a native Matter robotic vacuum cleaner.
 ## Supported devices
 
 The plugin has been developed and tested with the **MOVA E40 Ultra** using the
-device models `mova.vacuum.r9504a` and `mova.vacuum.r5732a`. Other MOVA models
-are not currently supported.
+device models `mova.vacuum.r9504a` and `mova.vacuum.r5732a`. The **MOVA E30
+Ultra** (`dreame.vacuum.r2427a`) is also recognized. Other MOVA models are not
+currently supported.
 
 ## Features
 
