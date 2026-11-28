@@ -105,28 +105,29 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         `${devices.length} MOVA-Gerät(e) im Konto gefunden.`,
       );
 
-      const e40Ultra = devices.find(
+      const supportedDevice = devices.find(
         (device) =>
           device.model === 'mova.vacuum.r9504a'
-          || device.model === 'mova.vacuum.r5732a',
+          || device.model === 'mova.vacuum.r5732a'
+          || device.model === 'dreame.vacuum.r2427a',
       );
 
-      if (!e40Ultra) {
+      if (!supportedDevice) {
         this.log.warn(
-          'Kein unterstützter MOVA E40 Ultra im Konto gefunden.',
+          'Kein unterstütztes MOVA E40 Ultra oder E30 Ultra im Konto gefunden.',
         );
         return;
       }
 
-      this.selectedDevice = e40Ultra;
+      this.selectedDevice = supportedDevice;
 
       const selectedName =
-        e40Ultra.customName?.trim()
-        || e40Ultra.deviceInfo?.displayName?.trim()
-        || 'MOVA E40 Ultra';
+        supportedDevice.customName?.trim()
+        || supportedDevice.deviceInfo?.displayName?.trim()
+        || 'MOVA Saugroboter';
 
       this.log.info(
-        `MOVA E40 Ultra ausgewählt: ${selectedName}.`,
+        `MOVA-Gerät ausgewählt: ${selectedName} (Modell ${supportedDevice.model}).`,
       );
 
       for (const device of devices) {

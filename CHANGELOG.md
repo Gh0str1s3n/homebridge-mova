@@ -2,6 +2,8 @@
 
 ## 1.1.0-alpha.1 - 2026-08-24
 
+- Recognize the MOVA E30 Ultra model `dreame.vacuum.r2427a` in device selection
+  and room discovery
 - Declare both HAP and Matter support so Homebridge enables HAP by default for
   the preset switches while retaining the external Matter vacuum
 

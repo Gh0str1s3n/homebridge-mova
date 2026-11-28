@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "singular": true,
   "customUi": true,
-  "headerDisplay": "MOVA E40 Ultra mit Homebridge und Apple Home verbinden.",
+  "headerDisplay": "MOVA E40 Ultra oder E30 Ultra mit Homebridge und Apple Home verbinden.",
   "footerDisplay": "Die Zugangsdaten werden ausschließlich für die Anmeldung an der MOVA-Cloud verwendet. Gib dein Passwort niemals in Protokollen oder Supportanfragen weiter.",
   "schema": {
     "type": "object",
