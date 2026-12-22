@@ -1,6 +1,5 @@
 import type { MovaVacuumStatus } from './mova-cloud.js';
 
-const TAG_AUTO = 0;
 const TAG_QUIET = 2;
 const TAG_MAX = 7;
 const TAG_VACUUM = 16385;
@@ -9,24 +8,22 @@ const TAG_MOP = 16386;
 const SUCTION_QUIET = 0;
 const SUCTION_MAX = 3;
 
-// Uses the settings saved for every single room in the MOVA app.
-export const ROOM_SETTINGS_MODE = 3;
-
 interface MovaModeDefinition {
   mode: number;
   label: string;
   tags: readonly number[];
   // Cleaning mode of the vacuum: 0 vacuum, 1 mop, 2 both.
-  cleaningMode?: number;
+  cleaningMode: number;
   suctionLevel?: number;
 }
 
-// Apple Home names the entries by their tags, not by their labels.
+// Apple Home names the entries by their tags, not by their labels. It shows the
+// plain modes as "Automatic", so an additional mode with the Auto tag could not
+// be told apart from them.
 const MODES: readonly MovaModeDefinition[] = [
   { mode: 0, label: 'Saugen', tags: [TAG_VACUUM], cleaningMode: 0 },
   { mode: 1, label: 'Wischen', tags: [TAG_MOP], cleaningMode: 1 },
   { mode: 2, label: 'Saugen und Wischen', tags: [TAG_VACUUM, TAG_MOP], cleaningMode: 2 },
-  { mode: ROOM_SETTINGS_MODE, label: 'Raumeinstellungen', tags: [TAG_AUTO, TAG_VACUUM, TAG_MOP] },
   { mode: 4, label: 'Saugen, leise', tags: [TAG_VACUUM, TAG_QUIET], cleaningMode: 0, suctionLevel: SUCTION_QUIET },
   { mode: 5, label: 'Saugen, maximal', tags: [TAG_VACUUM, TAG_MAX], cleaningMode: 0, suctionLevel: SUCTION_MAX },
   {
@@ -75,11 +72,13 @@ export function decodeMovaCleaningMode(
 export function getReportedMode(
   status: MovaVacuumStatus,
 ): number | undefined {
+  const cleaningMode = decodeMovaCleaningMode(status.cleaningModeRaw);
+
+  // With room settings the suction level changes from room to room.
   if (status.customizedCleaning === 1) {
-    return ROOM_SETTINGS_MODE;
+    return cleaningMode;
   }
 
-  const cleaningMode = decodeMovaCleaningMode(status.cleaningModeRaw);
   const variant = cleaningMode === undefined || status.suctionLevel === undefined
     ? undefined
     : MODES.find(entry =>

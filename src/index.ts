@@ -26,6 +26,7 @@ import {
   parseMovaCleaningPresets,
   type MovaCleaningPreset,
 } from './mova-presets.js';
+import { MovaRoomSettings } from './mova-room-settings.js';
 import {
   createMovaRoomStore,
   getConnectRetryDelay,
@@ -38,6 +39,7 @@ const PLATFORM_NAME = 'MovaVacuum';
 class MovaVacuumPlatform implements DynamicPlatformPlugin {
   private readonly cloudReady: Promise<void>;
   private readonly cachedPresetAccessories: PlatformAccessory[] = [];
+  private cachedRoomSettingsAccessory?: PlatformAccessory;
   private cloud?: MovaCloud;
   private selectedDevice?: MovaDevice;
   private experimentalModelMode: ExperimentalModelMode = 'off';
@@ -68,6 +70,11 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
   configureAccessory(accessory: PlatformAccessory): void {
     if (typeof accessory.context.movaPresetId === 'string') {
       this.cachedPresetAccessories.push(accessory);
+      return;
+    }
+
+    if (accessory.context.movaRoomSettings === true) {
+      this.cachedRoomSettingsAccessory = accessory;
       return;
     }
 
@@ -329,12 +336,20 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         );
       }
 
+      const roomSettings = new MovaRoomSettings(
+        this.cloud,
+        this.selectedDevice.did,
+      );
+
+      this.publishRoomSettingsSwitch(roomSettings);
       await registerMovaMatterVacuum(
         this.api,
         this.log,
         this.cloud,
         this.selectedDevice,
         createMovaRoomStore(this.api.user.storagePath()),
+        undefined,
+        roomSettings,
       );
     } catch (error: unknown) {
       const message =
@@ -346,6 +361,84 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         `Matter-Saugroboter konnte nicht veröffentlicht werden: ${message}`,
       );
     }
+  }
+
+  private isHapDisabled(): boolean {
+    const bridge = this.config._bridge as { hap?: unknown } | undefined;
+    const hap = bridge?.hap;
+
+    return hap === false
+      || (
+        typeof hap === 'object'
+        && hap !== null
+        && (hap as { enabled?: unknown }).enabled === false
+      );
+  }
+
+  // Turns the settings saved for every room in the MOVA app on or off.
+  private publishRoomSettingsSwitch(roomSettings: MovaRoomSettings): void {
+    if (this.isHapDisabled()) {
+      this.log.info(
+        'Der Schalter „Raumeinstellungen“ braucht HAP für die MOVA-Child-Bridge und wird nicht angezeigt.',
+      );
+      return;
+    }
+
+    const { Service, Characteristic, Categories, uuid } = this.api.hap;
+    const device = this.selectedDevice!;
+    const name = 'Raumeinstellungen';
+    let accessory = this.cachedRoomSettingsAccessory;
+
+    if (!accessory) {
+      accessory = new this.api.platformAccessory(
+        name,
+        uuid.generate(`${PLUGIN_NAME}:${String(device.did)}:room-settings`),
+        Categories.SWITCH,
+      );
+      accessory.context.movaRoomSettings = true;
+      this.api.registerPlatformAccessories(
+        PLUGIN_NAME,
+        PLATFORM_NAME,
+        [accessory],
+      );
+    }
+
+    accessory
+      .getService(Service.AccessoryInformation)
+      ?.setCharacteristic(Characteristic.Manufacturer, 'MOVA')
+      .setCharacteristic(Characteristic.Model, `${device.model} Raumeinstellungen`)
+      .setCharacteristic(
+        Characteristic.SerialNumber,
+        `${String(device.did)}-room-settings`,
+      );
+
+    const on = (
+      accessory.getService(Service.Switch)
+      ?? accessory.addService(Service.Switch, name)
+    ).getCharacteristic(Characteristic.On);
+
+    on.onGet(() => roomSettings.isActive());
+    on.onSet(async value => {
+      const active = Boolean(value);
+
+      try {
+        await roomSettings.runInOrder(() => roomSettings.write(active));
+        this.log.info(
+          `Raumeinstellungen aus der MOVA-App ${active ? 'eingeschaltet' : 'ausgeschaltet'}.`,
+        );
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+
+        this.log.error(`Raumeinstellungen konnten nicht umgeschaltet werden: ${message}`);
+        throw new this.api.hap.HapStatusError(
+          this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+        );
+      }
+    });
+    roomSettings.onChange(active => {
+      on.updateValue(active);
+    });
+    this.log.info('Schalter „Raumeinstellungen“ für Apple Home bereitgestellt.');
   }
 
   private async synchronizePresetAccessories(): Promise<void> {
@@ -506,17 +599,7 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       `${configuredPresets.length} MOVA-Reinigungspreset(s) für Apple Home bereitgestellt.`,
     );
 
-    const bridgeConfiguration = this.config._bridge;
-
-    if (
-      bridgeConfiguration
-      && typeof bridgeConfiguration === 'object'
-      && 'hap' in bridgeConfiguration
-      && bridgeConfiguration.hap
-      && typeof bridgeConfiguration.hap === 'object'
-      && 'enabled' in bridgeConfiguration.hap
-      && bridgeConfiguration.hap.enabled === false
-    ) {
+    if (this.isHapDisabled()) {
       this.log.warn(
         'Die Preset-Taster benötigen HAP. Aktiviere HAP für die MOVA-Child-Bridge und kopple deren HomeKit-Code zusätzlich zum Matter-Saugroboter.',
       );

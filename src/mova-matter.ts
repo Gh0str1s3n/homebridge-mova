@@ -19,10 +19,10 @@ import {
   isRegularSuctionLevel,
   modeUsesMop,
   MOVA_CLEANING_MODES,
-  ROOM_SETTINGS_MODE,
 } from './mova-modes.js';
 import { createStandardRoomCleaningSelections } from './mova-cleaning.js';
 import { MovaRunProgress } from './mova-progress.js';
+import { MovaRoomSettings } from './mova-room-settings.js';
 
 const PLUGIN_NAME = 'homebridge-mova';
 const MATTER_PLATFORM_NAME = 'MovaVacuum';
@@ -302,6 +302,7 @@ export async function registerMovaMatterVacuum(
   device: MovaDevice,
   roomStore: MovaRoomStore,
   roomRetryDelays: readonly number[] = ROOM_RETRY_DELAYS_MS,
+  roomSettings = new MovaRoomSettings(cloud, device.did),
 ): Promise<string | undefined> {
   const matter = api.matter;
 
@@ -377,14 +378,12 @@ export async function registerMovaMatterVacuum(
   };
 
   const configureCleaningMode = async (mode: number): Promise<void> => {
-    if (mode === ROOM_SETTINGS_MODE) {
-      await cloud.setCustomizedCleaning(device.did, true);
-      return;
-    }
-
     const definition = getMovaMode(mode);
 
-    await cloud.setCustomizedCleaning(device.did, false);
+    if (!roomSettings.wasJustEnabled()) {
+      await roomSettings.write(false);
+    }
+
     await cloud.setCleaningMode(device.did, definition?.cleaningMode ?? 2);
 
     // The plain modes return to the suction level used before "quiet" or
@@ -535,10 +534,12 @@ export async function registerMovaMatterVacuum(
       const liveStatus = await cloud.getVacuumStatus(device.did);
       const reportedOperationalState =
         getLiveOperationalState(liveStatus);
+      roomSettings.report(liveStatus.customizedCleaning);
+
       const fault = getMovaFault(
         liveStatus,
         ACTIVE_OPERATIONAL_STATES.includes(reportedOperationalState),
-        modeUsesMop(selectedCleaningMode),
+        roomSettings.isActive() || modeUsesMop(selectedCleaningMode),
       );
       const newOperationalState = fault ? 3 : reportedOperationalState;
       const runMode = getRunMode(liveStatus, newOperationalState);
@@ -604,7 +605,10 @@ export async function registerMovaMatterVacuum(
           selectedCleaningMode = reportedCleaningMode;
           lastSuctionLevel = liveStatus.suctionLevel;
 
-          if (isRegularSuctionLevel(lastSuctionLevel)) {
+          if (
+            !roomSettings.isActive()
+            && isRegularSuctionLevel(lastSuctionLevel)
+          ) {
             regularSuctionLevel = lastSuctionLevel;
           }
 
@@ -818,17 +822,27 @@ export async function registerMovaMatterVacuum(
             const selectedRoomNames = selectedRoomIds
               .map(roomId => roomById.get(roomId)?.name)
               .filter((name): name is string => Boolean(name));
+            const settingsNote = roomSettings.isActive()
+              ? ' (mit Raumeinstellungen)'
+              : '';
             const commandDescription = selectedRoomNames.length > 0
-              ? `Raumreinigung starten: ${selectedRoomNames.join(', ')}`
-              : 'Reinigung starten';
+              ? `Raumreinigung starten: ${selectedRoomNames.join(', ')}${settingsNote}`
+              : `Reinigung starten${settingsNote}`;
 
             await execute(
               commandDescription,
-              async () => {
-                await configureCleaningMode(selectedCleaningMode);
+              () => roomSettings.runInOrder(async () => {
+                const useRoomSettings = roomSettings.isActive();
+
+                if (useRoomSettings) {
+                  await roomSettings.write(true);
+                } else {
+                  await configureCleaningMode(selectedCleaningMode);
+                }
+
                 await cloud.waitForCustomizedCleaning(
                   device.did,
-                  selectedCleaningMode === ROOM_SETTINGS_MODE,
+                  useRoomSettings,
                 );
 
                 if (selectedRoomIds.length > 0) {
@@ -849,7 +863,7 @@ export async function registerMovaMatterVacuum(
                 } else {
                   await cloud.startCleaning(device.did);
                 }
-              },
+              }),
             );
 
             progress.start(
@@ -918,7 +932,9 @@ export async function registerMovaMatterVacuum(
 
           await execute(
             `Reinigungsmodus auf ${modeLabel} setzen`,
-            () => configureCleaningMode(newMode),
+            () => roomSettings.runInOrder(
+              () => configureCleaningMode(newMode),
+            ),
           );
 
           selectedCleaningMode = newMode;
