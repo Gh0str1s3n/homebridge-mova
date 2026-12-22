@@ -281,7 +281,7 @@ async function loadRooms(
     }
 
     await new Promise<void>(resolve => {
-      setTimeout(resolve, delay).unref();
+      setTimeout(resolve, delay);
     });
   }
 
