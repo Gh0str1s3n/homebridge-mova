@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0-beta.1 - unreleased
+## 1.3.0-beta.2 - unreleased
 
 - Keep trying to reach the MOVA cloud when it is unavailable at startup, with
   growing pauses; rejected logins are never repeated automatically
@@ -8,6 +8,14 @@
   readable map
 - Report why the vacuum needs attention to Apple Home, such as stuck, jammed
   brush or wheel, full dust bag, and water tank problems while mopping
+- Add a mode that uses the settings saved for every room in the MOVA app. Apple
+  Home names it "Automatic"
+- Add quiet and maximum suction to vacuuming and to vacuuming and mopping
+- Show which rooms of a run are waiting, being cleaned, done or skipped
+- Start rooms with the suction level and water volume set on the vacuum instead
+  of always sending the lowest values
+- The new modes and the room progress require adding the vacuum to Apple Home
+  again
 - Show the room the vacuum is currently cleaning in Apple Home
 - Report a run waiting for the water tank as paused, and show filling the tank
   and emptying the dust bin as separate states

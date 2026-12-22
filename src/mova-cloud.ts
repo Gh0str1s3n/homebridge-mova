@@ -64,6 +64,8 @@ export interface MovaVacuumStatus {
   cleaningModeRaw?: number;
   customizedCleaning?: number;
   selfWashBaseStatus?: number;
+  suctionLevel?: number;
+  waterVolume?: number;
 }
 
 interface MovaDeviceListResponse {
@@ -484,6 +486,8 @@ export class MovaCloud {
       { siid: 3, piid: 1 },
       { siid: 3, piid: 2 },
       { siid: 4, piid: 1 },
+      { siid: 4, piid: 4 },
+      { siid: 4, piid: 5 },
       { siid: 4, piid: 7 },
       { siid: 4, piid: 23 },
       { siid: 4, piid: 25 },
@@ -560,6 +564,8 @@ export class MovaCloud {
       cleaningModeRaw: readNumber(4, 23),
       selfWashBaseStatus: readNumber(4, 25),
       customizedCleaning: readNumber(4, 26),
+      suctionLevel: readNumber(4, 4),
+      waterVolume: readNumber(4, 5),
     };
 
     if (
@@ -998,6 +1004,19 @@ export class MovaCloud {
 
   async returnToDock(did: string | number): Promise<void> {
     await this.sendAction(did, 3, 1);
+  }
+
+  async setSuctionLevel(
+    did: string | number,
+    level: number,
+  ): Promise<void> {
+    await this.setDeviceProperty(
+      did,
+      4,
+      4,
+      level,
+      'Saugstufe konnte nicht gesetzt werden',
+    );
   }
 
   async setCustomizedCleaning(

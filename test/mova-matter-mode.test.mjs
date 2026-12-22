@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  decodeMovaCleaningMode,
-  MOVA_CLEANING_MODES,
-} from '../dist/mova-matter.js';
+import { decodeMovaCleaningMode, MOVA_CLEANING_MODES } from '../dist/mova-modes.js';
 
-test('veröffentlicht ausschließlich die drei Hauptmodi', () => {
+test('behält die drei Hauptmodi mit ihren Nummern', () => {
   assert.deepEqual(
-    MOVA_CLEANING_MODES.map(({ mode, label }) => ({ mode, label })),
+    MOVA_CLEANING_MODES.slice(0, 3).map(({ mode, label }) => ({ mode, label })),
     [
       { mode: 0, label: 'Saugen' },
       { mode: 1, label: 'Wischen' },
@@ -19,7 +16,7 @@ test('veröffentlicht ausschließlich die drei Hauptmodi', () => {
 
 test('kennzeichnet die drei Hauptmodi mit den passenden Matter-Tags', () => {
   assert.deepEqual(
-    MOVA_CLEANING_MODES.map(({ modeTags }) => modeTags),
+    MOVA_CLEANING_MODES.slice(0, 3).map(({ modeTags }) => modeTags),
     [
       [{ value: 16385 }],
       [{ value: 16386 }],

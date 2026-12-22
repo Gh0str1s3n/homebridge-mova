@@ -74,7 +74,7 @@ async function currentAreas(location, status = { state: 12, taskStatus: 3 }) {
       uuid: { generate: value => value }, deviceTypes: {}, status: {},
       registerPlatformAccessories: async () => {},
       updateAccessoryState: async (_u, cluster, state) => {
-        if (cluster === 'serviceArea') updates.push(state.currentArea);
+        if ('currentArea' in state) updates.push(state.currentArea);
       },
     },
   }, { info() {}, warn() {}, error() {}, debug() {} }, {

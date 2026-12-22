@@ -64,7 +64,10 @@ is adapted from the MIT-licensed
 - Current room while cleaning, usually 10 to 30 seconds behind
 - Error reports when the vacuum is stuck, jammed or needs a tank or dust bag
 - Automatic reconnection when the MOVA cloud is unavailable at startup
-- Three clear cleaning modes: vacuum, mop, and vacuum and mop
+- Vacuum, mop, and vacuum and mop, the first and last also with quiet or maximum
+  suction
+- "Automatic" mode with the settings saved for every room in the MOVA app
+- Progress of the selected rooms, for controllers that show it
 - Selection of one or multiple rooms from the saved MOVA map
 - Experimental ordered cleaning presets with per-room power, water and repeat
   settings
@@ -212,9 +215,15 @@ Service Area feature. Select one or more rooms in Apple Home before starting
 the vacuum. Starting without a room selection performs a complete cleaning.
 
 Apple Home displays **Vacuum**, **Mop**, and **Vacuum and Mop**. The selected
-mode is applied uniformly to every selected room. Deep cleaning and automatic
-per-room cleaning are intentionally not exposed because Apple Home groups
-those options in a way that makes the effective cleaning behavior unclear.
+mode is applied uniformly to every selected room.
+
+The mode with the room settings is the exception: every room is cleaned the way
+it is configured in the MOVA app. Apple Home chooses the name itself and is
+expected to list it as **Automatic** below **Vacuum and Mop**, even when some
+rooms are only vacuumed.
+
+After updating from a version without these modes, remove the vacuum from Apple
+Home and add it again. Matter controllers read the list of modes only once.
 
 ## Experimental cleaning presets
 

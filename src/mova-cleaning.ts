@@ -8,6 +8,8 @@ export type MovaRoomCleaningSelection = readonly [
 
 export function createStandardRoomCleaningSelections(
   roomIds: readonly number[],
+  suctionLevel = 0,
+  waterVolume = 0,
 ): MovaRoomCleaningSelection[] {
   const uniqueRoomIds = [...new Set(roomIds)]
     .filter(roomId => Number.isInteger(roomId) && roomId > 0);
@@ -19,6 +21,6 @@ export function createStandardRoomCleaningSelections(
   }
 
   return uniqueRoomIds.map(
-    (roomId, index) => [roomId, 1, 0, 0, index + 1],
+    (roomId, index) => [roomId, 1, suctionLevel, waterVolume, index + 1],
   );
 }
