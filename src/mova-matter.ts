@@ -10,11 +10,43 @@ import type {
   MovaRoom,
   MovaVacuumStatus,
 } from './mova-cloud.js';
+import { getMovaFault, type MovaFaultResult } from './mova-faults.js';
+import type { MovaRoomStore } from './mova-start.js';
+
 const PLUGIN_NAME = 'homebridge-mova';
 const MATTER_PLATFORM_NAME = 'MovaVacuum';
 const STATUS_UPDATE_INTERVAL_MS = 10_000;
 const MODE_WRITE_PROTECTION_MS = 15_000;
 const COMMAND_STATUS_DELAY_MS = 2_500;
+const ROOM_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
+
+// Cleaning, returning, emptying the bin, washing the mop or filling the tank.
+const ACTIVE_OPERATIONAL_STATES = [1, 64, 67, 68, 69];
+
+export const MOVA_CLEANING_MODES = [
+  {
+    label: 'Saugen',
+    mode: 0,
+    modeTags: [
+      { value: 16385 },
+    ],
+  },
+  {
+    label: 'Wischen',
+    mode: 1,
+    modeTags: [
+      { value: 16386 },
+    ],
+  },
+  {
+    label: 'Saugen und Wischen',
+    mode: 2,
+    modeTags: [
+      { value: 16385 },
+      { value: 16386 },
+    ],
+  },
+];
 
 function getOperationalState(device: MovaDevice): number {
   switch (device.latestStatus) {
@@ -63,7 +95,7 @@ function getOperationalState(device: MovaDevice): number {
   }
 }
 
-function getLiveOperationalState(
+export function getLiveOperationalState(
   status: MovaVacuumStatus,
 ): number {
   const pausedTaskStatuses = [
@@ -177,14 +209,9 @@ function getLiveOperationalState(
   return 0;
 }
 
-function decodeCleaningMode(
+export function decodeMovaCleaningMode(
   rawValue: number | undefined,
-  customizedCleaning: number | undefined,
 ): number | undefined {
-  if (customizedCleaning === 1) {
-    return 4;
-  }
-
   if (rawValue === undefined) {
     return undefined;
   }
@@ -199,15 +226,10 @@ function decodeCleaningMode(
     return 1;
   }
 
-  if (wireMode === 0) {
-    return 2;
-  }
-
-  if (wireMode === 3) {
-    return 3;
-  }
-
-  return undefined;
+  // MOVA uses wire mode 3 for sequential/deep cleaning. Apple Home only
+  // receives the three main cleaning modes, so combined and sequential
+  // cleaning are both represented by the supported combined mode.
+  return 2;
 }
 
 function getCleaningModeLabel(
@@ -225,14 +247,6 @@ function getCleaningModeLabel(
     return 'Saugen und Wischen';
   }
 
-  if (mode === 3) {
-    return 'Wischen nach dem Saugen';
-  }
-
-  if (mode === 4) {
-    return 'Raumreinigung anpassen';
-  }
-
   return 'Unbekannt';
 }
 
@@ -245,11 +259,67 @@ function clampBatteryLevel(battery: number): number {
   return Math.min(100, Math.max(0, battery));
 }
 
+async function loadRooms(
+  log: Logging,
+  cloud: MovaCloud,
+  device: MovaDevice,
+  roomStore: MovaRoomStore,
+  retryDelays: readonly number[],
+): Promise<MovaRoom[]> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const rooms = await cloud.getRooms(device);
+
+      log.info(
+        `${rooms.length} MOVA-Räume für Apple Home geladen: ${
+          rooms.map(room => room.name).join(', ')
+        }.`,
+      );
+
+      try {
+        await roomStore.save(device.did, rooms);
+      } catch {
+        log.warn('MOVA-Räume konnten nicht zwischengespeichert werden.');
+      }
+
+      return rooms;
+    } catch (error: unknown) {
+      const message = error instanceof Error
+        ? error.message
+        : String(error);
+
+      log.warn(`MOVA-Räume konnten nicht geladen werden: ${message}`);
+    }
+
+    const delay = retryDelays[attempt];
+
+    if (delay === undefined) {
+      break;
+    }
+
+    await new Promise<void>(resolve => {
+      setTimeout(resolve, delay).unref();
+    });
+  }
+
+  const savedRooms = await roomStore.load(device.did);
+
+  log.warn(
+    savedRooms.length > 0
+      ? `${savedRooms.length} zuletzt bekannte MOVA-Räume werden verwendet.`
+      : 'Der Saugroboter wird ohne Raumauswahl veröffentlicht.',
+  );
+
+  return savedRooms;
+}
+
 export async function registerMovaMatterVacuum(
   api: API,
   log: Logging,
   cloud: MovaCloud,
   device: MovaDevice,
+  roomStore: MovaRoomStore,
+  roomRetryDelays: readonly number[] = ROOM_RETRY_DELAYS_MS,
 ): Promise<string | undefined> {
   const matter = api.matter;
 
@@ -263,7 +333,7 @@ export async function registerMovaMatterVacuum(
   const displayName =
     device.customName?.trim()
     || device.deviceInfo?.displayName?.trim()
-    || 'MOVA E40 Ultra';
+    || 'MOVA Saugroboter';
 
   const operationalState = getOperationalState(device);
   const battery = getBatteryLevel(device);
@@ -271,24 +341,13 @@ export async function registerMovaMatterVacuum(
     `${PLUGIN_NAME}:${String(device.did)}`,
   );
 
-  let rooms: MovaRoom[] = [];
-
-  try {
-    rooms = await cloud.getRooms(device);
-    log.info(
-      `${rooms.length} MOVA-Räume für Apple Home geladen: ${
-        rooms.map(room => room.name).join(', ')
-      }.`,
-    );
-  } catch (error: unknown) {
-    const message = error instanceof Error
-      ? error.message
-      : String(error);
-
-    log.warn(
-      `MOVA-Räume konnten nicht geladen werden: ${message}`,
-    );
-  }
+  const rooms = await loadRooms(
+    log,
+    cloud,
+    device,
+    roomStore,
+    roomRetryDelays,
+  );
 
   const roomById = new Map(
     rooms.map(room => [room.id, room]),
@@ -300,11 +359,13 @@ export async function registerMovaMatterVacuum(
   let statusUpdateRunning = false;
   let lastStatusSignature = '';
   let statusErrorWasLogged = false;
+  let lastFaultLabel: string | undefined;
   let immediateStatusTimer: NodeJS.Timeout | undefined;
 
   const updateMatterState = async (
     runMode: number,
     newOperationalState: number,
+    matterError = 0,
   ): Promise<void> => {
     await matter.updateAccessoryState(
       uuid,
@@ -315,7 +376,10 @@ export async function registerMovaMatterVacuum(
     await matter.updateAccessoryState(
       uuid,
       'rvcOperationalState',
-      { operationalState: newOperationalState },
+      {
+        operationalState: newOperationalState,
+        operationalError: { errorStateId: matterError },
+      },
     );
   };
 
@@ -323,22 +387,6 @@ export async function registerMovaMatterVacuum(
     mode: number,
     confirmState = false,
   ): Promise<void> => {
-    if (mode === 4) {
-      await cloud.setCustomizedCleaning(
-        device.did,
-        true,
-      );
-
-      if (confirmState) {
-        await cloud.waitForCustomizedCleaning(
-          device.did,
-          true,
-        );
-      }
-
-      return;
-    }
-
     await cloud.setCustomizedCleaning(
       device.did,
       false,
@@ -357,6 +405,27 @@ export async function registerMovaMatterVacuum(
     }
   };
 
+  const logFaultChange = (
+    fault: MovaFaultResult | undefined,
+    errorCode: number | undefined,
+  ): void => {
+    if (fault?.label === lastFaultLabel) {
+      return;
+    }
+
+    lastFaultLabel = fault?.label;
+
+    if (fault) {
+      log.warn(
+        `${displayName} braucht Hilfe: ${fault.label} (MOVA-Code ${
+          errorCode ?? 'unbekannt'
+        }).`,
+      );
+    } else {
+      log.info(`${displayName}: Fehler behoben.`);
+    }
+  };
+
   const updateLiveStatus = async (): Promise<void> => {
     if (statusUpdateRunning) {
       return;
@@ -366,8 +435,14 @@ export async function registerMovaMatterVacuum(
 
     try {
       const liveStatus = await cloud.getVacuumStatus(device.did);
-      const newOperationalState =
+      const reportedOperationalState =
         getLiveOperationalState(liveStatus);
+      const fault = getMovaFault(
+        liveStatus,
+        ACTIVE_OPERATIONAL_STATES.includes(reportedOperationalState),
+        selectedCleaningMode !== 0,
+      );
+      const newOperationalState = fault ? 3 : reportedOperationalState;
       const runMode =
         newOperationalState === 1
         || newOperationalState === 2
@@ -377,7 +452,9 @@ export async function registerMovaMatterVacuum(
       await updateMatterState(
         runMode,
         newOperationalState,
+        fault?.matterError,
       );
+      logFaultChange(fault, liveStatus.errorCode);
 
       if (liveStatus.battery !== undefined) {
         const liveBattery =
@@ -409,11 +486,9 @@ export async function registerMovaMatterVacuum(
       }
 
       const reportedCleaningMode =
-        decodeCleaningMode(
+        decodeMovaCleaningMode(
           liveStatus.cleaningModeRaw,
-          liveStatus.customizedCleaning,
         );
-
       if (reportedCleaningMode !== undefined) {
         const modeMatchesSelection =
           reportedCleaningMode === selectedCleaningMode;
@@ -442,6 +517,8 @@ export async function registerMovaMatterVacuum(
         log.info(
           `MOVA-Live-Status: Zustand=${
             liveStatus.state ?? 'unbekannt'
+          }, Fehler=${
+            liveStatus.errorCode ?? 'unbekannt'
           }, Status=${
             liveStatus.status ?? 'unbekannt'
           }, Aufgabe=${
@@ -550,48 +627,7 @@ export async function registerMovaMatterVacuum(
             : 0,
       },
       rvcCleanMode: {
-        supportedModes: [
-          {
-            label: 'Saugen',
-            mode: 0,
-            modeTags: [
-              { value: 16385 },
-            ],
-          },
-          {
-            label: 'Wischen',
-            mode: 1,
-            modeTags: [
-              { value: 16386 },
-            ],
-          },
-          {
-            label: 'Saugen und Wischen',
-            mode: 2,
-            modeTags: [
-              { value: 16385 },
-              { value: 16386 },
-            ],
-          },
-          {
-            label: 'Wischen nach dem Saugen',
-            mode: 3,
-            modeTags: [
-              { value: 16384 },
-              { value: 16385 },
-              { value: 16386 },
-            ],
-          },
-          {
-            label: 'Raumreinigung anpassen',
-            mode: 4,
-            modeTags: [
-              { value: 0 },
-              { value: 16385 },
-              { value: 16386 },
-            ],
-          },
-        ],
+        supportedModes: MOVA_CLEANING_MODES,
         currentMode: selectedCleaningMode,
       },
       rvcOperationalState: {
@@ -685,16 +721,6 @@ export async function registerMovaMatterVacuum(
                   true,
                 );
 
-                if (
-                  selectedCleaningMode === 4
-                  && selectedRoomIds.length > 0
-                ) {
-                  log.info(
-                    'Automatische MOVA-Raumeinstellungen werden für '
-                    + `${selectedRoomNames.join(', ')} verwendet.`,
-                  );
-                }
-
                 if (selectedRoomIds.length > 0) {
                   await cloud.startRoomCleaning(
                     device.did,
@@ -705,6 +731,7 @@ export async function registerMovaMatterVacuum(
                 }
               },
             );
+
             await updateMatterState(1, 1);
             return;
           }
@@ -748,7 +775,7 @@ export async function registerMovaMatterVacuum(
       },
       rvcCleanMode: {
         changeToMode: async ({ newMode }) => {
-          if (![0, 1, 2, 3, 4].includes(newMode)) {
+          if (![0, 1, 2].includes(newMode)) {
             throw new matter.status.ConstraintError(
               `Nicht unterstützter Reinigungsmodus: ${newMode}`,
             );

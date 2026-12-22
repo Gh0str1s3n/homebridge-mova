@@ -4,11 +4,10 @@ import {
 } from '@homebridge/plugin-ui-utils';
 
 import { MovaCloud } from '../dist/mova-cloud.js';
-
-const SUPPORTED_MODELS = new Set([
-  'mova.vacuum.r9504a',
-  'mova.vacuum.r5732a',
-]);
+import {
+  isMovaVacuumModel,
+  isTestedMovaModel,
+} from '../dist/mova-devices.js';
 
 class MovaUiServer extends HomebridgePluginUiServer {
   constructor() {
@@ -38,16 +37,21 @@ class MovaUiServer extends HomebridgePluginUiServer {
     }
 
     try {
-      const cloud = new MovaCloud(username, password);
+      const cloud = new MovaCloud(username, password, {
+        region: payload.region,
+        country: payload.country,
+        language: payload.language,
+      });
       await cloud.login();
 
       const devices = await cloud.getDevices();
       const device = devices.find(candidate =>
-        SUPPORTED_MODELS.has(candidate.model));
+        isTestedMovaModel(candidate.model))
+        ?? devices.find(candidate => isMovaVacuumModel(candidate.model));
 
       if (!device) {
         throw new Error(
-          'Im MOVA-Konto wurde kein unterstützter E40 Ultra gefunden.',
+          'Im MOVA-Konto wurde kein MOVA-Saugroboter gefunden.',
         );
       }
 
@@ -59,7 +63,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
           model: device.model,
           name: device.customName?.trim()
             || device.deviceInfo?.displayName?.trim()
-            || 'MOVA E40 Ultra',
+            || 'MOVA Saugroboter',
         },
         rooms: rooms.map(room => ({
           id: room.id,

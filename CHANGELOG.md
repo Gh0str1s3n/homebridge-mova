@@ -1,5 +1,79 @@
 # Changelog
 
+## 1.3.0-beta.0 - unreleased
+
+- Keep trying to reach the MOVA cloud when it is unavailable at startup, with
+  growing pauses; rejected logins are never repeated automatically
+- Remember the last known rooms so room selection survives a startup without a
+  readable map
+- Report why the vacuum needs attention to Apple Home, such as stuck, jammed
+  brush or wheel, full dust bag, and water tank problems while mopping
+- Combine the cleaning presets with regional login and experimental model
+  support, and add those options to the custom settings page
+
+## 1.2.0-beta.2 - 2026-08-31
+
+- Add configurable MOVA cloud region, account country and request language
+- Apply regional settings to login, encrypted regional metadata, device
+  discovery, commands and both saved/active map URL requests
+- Preserve existing EU/Germany defaults; require an account country for other
+  regions and reject unsupported configuration before making network requests
+- Add allowlisted cloud-error diagnostics, including HTTP 401/403, login
+  responses without a token, command errors and map-download failures, without
+  exposing raw responses, credentials, account/device data or signed URLs
+- Disable redirects for credential-bearing requests; never probe other regions
+- Provide English configuration labels, Canadian account testing instructions
+  and region/login fields in the model-support form
+- Add mocked HTTP and platform tests for regional routing, privacy, bounded
+  reauthentication and read-only diagnostics; no live hardware commands
+- Canadian accounts and non-EU login flows remain unverified pending tester
+  feedback; no additional models are promoted to tested support
+
+## 1.2.0-beta.1 - 2026-08-26
+
+- Add a sourced catalogue of known but unverified MOVA vacuum model variants
+- Show the likely product name in the Homebridge log when a catalogue match is
+  detected
+- Keep every catalogue candidate disabled by default and behind the existing
+  safe diagnostic and explicit experimental-access controls
+- Add automated checks for duplicate identifiers and accidental overlap with
+  the tested MOVA E40 Ultra models
+
+## 1.2.0-beta.0 - 2026-08-25
+
+- Detect previously unknown MOVA vacuum model identifiers
+- Add a safe read-only diagnostic mode that sends no control commands and
+  publishes no Matter accessory
+- Generate a sanitized compatibility report without credentials, device IDs,
+  custom device names or room names
+- Add an explicit experimental full-access mode for community hardware tests
+- Add a GitHub issue form for requesting and documenting support for a new
+  MOVA model
+
+## 1.0.1 - 2026-08-25
+
+- Limit Apple Home to the three unambiguous main modes: Vacuum, Mop, and
+  Vacuum and Mop
+- Keep single-room and multi-room selection through Matter Service Area
+- Remove Deep Clean and Automatic per-room cleaning from Apple Home
+- Normalize previously active optional MOVA modes to Vacuum and Mop so Matter
+  never reports an unsupported mode
+
+## 1.0.1-beta.4 - 2026-08-25
+
+- Present Vacuum, Mop, Vacuum and Mop, Deep Clean and Automatic per-room
+  cleaning as five independent choices in Apple Home
+- Remove the misleading Automatic checkmark below Vacuum and Mop
+- Keep the selected mode synchronized with the cleaning mode reported by MOVA
+
+## 1.0.1-beta.3 - 2026-08-25
+
+- Keep Vacuum, Mop and Vacuum and Mop as the three persistent main modes
+- Treat Automatic and Deep Clean as explicitly selected options for the next
+  cleaning run instead of inheriting MOVA's stored option while idle
+- Return Apple Home to neutral Vacuum and Mop after an optional cleaning run
+  finishes or the vacuum is sent back to the station
+
 ## 1.1.0-alpha.1 - 2026-08-24
 
 - Declare both HAP and Matter support so Homebridge enables HAP by default for

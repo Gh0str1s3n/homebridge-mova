@@ -8,6 +8,17 @@ import type {
 
 import type { MovaDevice } from './mova-cloud.js';
 import { MovaCloud } from './mova-cloud.js';
+import { MovaCloudError } from './mova-errors.js';
+import { MovaConfigurationError } from './mova-region.js';
+import {
+  createMovaDiagnosticReport,
+  getExperimentalModelMode,
+  getKnownUntestedMovaModel,
+  isMovaVacuumModel,
+  isTestedMovaModel,
+  MODEL_SUPPORT_REQUEST_URL,
+  type ExperimentalModelMode,
+} from './mova-devices.js';
 import { registerMovaMatterVacuum } from './mova-matter.js';
 import {
   createPresetRoomCleaningSelections,
@@ -15,6 +26,11 @@ import {
   parseMovaCleaningPresets,
   type MovaCleaningPreset,
 } from './mova-presets.js';
+import {
+  createMovaRoomStore,
+  getConnectRetryDelay,
+  isRetryableConnectError,
+} from './mova-start.js';
 
 const PLUGIN_NAME = 'homebridge-mova';
 const PLATFORM_NAME = 'MovaVacuum';
@@ -24,7 +40,12 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
   private readonly cachedPresetAccessories: PlatformAccessory[] = [];
   private cloud?: MovaCloud;
   private selectedDevice?: MovaDevice;
+  private experimentalModelMode: ExperimentalModelMode = 'off';
+  private selectedDeviceIsExperimental = false;
   private presetCommandRunning = false;
+  private connectRetryNeeded = false;
+  private stopped = false;
+  private wakeRetryTimer?: () => void;
 
   constructor(
     private readonly log: Logging,
@@ -36,6 +57,11 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
 
     this.api.on('didFinishLaunching', () => {
       void this.launchAccessories();
+    });
+
+    this.api.on('shutdown', () => {
+      this.stopped = true;
+      this.wakeRetryTimer?.();
     });
   }
 
@@ -58,11 +84,50 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
 
   private async launchAccessories(): Promise<void> {
     await this.cloudReady;
+
+    for (let attempt = 0; this.connectRetryNeeded; attempt += 1) {
+      const delay = getConnectRetryDelay(attempt);
+
+      this.log.warn(
+        `Nächster Verbindungsversuch zur MOVA-Cloud in ${delay / 1000} Sekunden.`,
+      );
+      await this.waitForRetry(delay);
+
+      if (this.stopped) {
+        return;
+      }
+
+      await this.connectToCloud();
+    }
+
+    if (this.stopped) {
+      return;
+    }
+
     await this.synchronizePresetAccessories();
     await this.publishMatterVacuum();
   }
 
+  private waitForRetry(delay: number): Promise<void> {
+    if (this.stopped) {
+      return Promise.resolve();
+    }
+
+    return new Promise(resolve => {
+      const finish = (): void => {
+        clearTimeout(timer);
+        this.wakeRetryTimer = undefined;
+        resolve();
+      };
+      const timer = setTimeout(finish, delay);
+
+      this.wakeRetryTimer = finish;
+    });
+  }
+
   private async connectToCloud(): Promise<void> {
+    this.connectRetryNeeded = false;
+
     const username =
       typeof this.config.username === 'string'
         ? this.config.username.trim()
@@ -73,6 +138,10 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         ? this.config.password
         : '';
 
+    this.experimentalModelMode = getExperimentalModelMode(
+      this.config.experimentalModelSupport,
+    );
+
     if (!username || !password) {
       this.log.warn(
         'MOVA-Login übersprungen: E-Mail-Adresse oder Passwort fehlt.',
@@ -80,9 +149,17 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       return;
     }
 
-    this.cloud = new MovaCloud(username, password);
-
     try {
+      this.cloud = new MovaCloud(username, password, {
+        region: this.config.region,
+        country: this.config.country,
+        language: this.config.language,
+      });
+      const { region, country, language, rlcLanguage } = this.cloud.regionSettings;
+      this.log.info(
+        `MOVA cloud settings: region=${region}, country=${country}, `
+        + `language=${language}, rlcLanguage=${rlcLanguage}.`,
+      );
       this.log.info('Verbindung zur MOVA-Cloud wird hergestellt …');
       await this.cloud.login();
 
@@ -105,30 +182,6 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         `${devices.length} MOVA-Gerät(e) im Konto gefunden.`,
       );
 
-      const e40Ultra = devices.find(
-        (device) =>
-          device.model === 'mova.vacuum.r9504a'
-          || device.model === 'mova.vacuum.r5732a',
-      );
-
-      if (!e40Ultra) {
-        this.log.warn(
-          'Kein unterstützter MOVA E40 Ultra im Konto gefunden.',
-        );
-        return;
-      }
-
-      this.selectedDevice = e40Ultra;
-
-      const selectedName =
-        e40Ultra.customName?.trim()
-        || e40Ultra.deviceInfo?.displayName?.trim()
-        || 'MOVA E40 Ultra';
-
-      this.log.info(
-        `MOVA E40 Ultra ausgewählt: ${selectedName}.`,
-      );
-
       for (const device of devices) {
         const name =
           device.customName?.trim()
@@ -139,30 +192,149 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
           `MOVA-Gerät gefunden: ${name} – Modell ${device.model}`,
         );
       }
+
+      const testedVacuum = devices.find(
+        device => isTestedMovaModel(device.model),
+      );
+
+      if (testedVacuum) {
+        this.selectedDevice = testedVacuum;
+
+        const selectedName =
+          testedVacuum.customName?.trim()
+          || testedVacuum.deviceInfo?.displayName?.trim()
+          || 'MOVA Saugroboter';
+
+        this.log.info(
+          `Unterstützter MOVA-Saugroboter ausgewählt: ${selectedName}.`,
+        );
+        return;
+      }
+
+      const knownCandidateVacuum = devices.find(
+        device => getKnownUntestedMovaModel(device.model) !== undefined,
+      );
+
+      const experimentalVacuum = knownCandidateVacuum ?? devices.find(
+        device => isMovaVacuumModel(device.model),
+      );
+
+      if (!experimentalVacuum) {
+        this.log.warn(
+          'Kein unterstützter MOVA-Saugroboter im Konto gefunden.',
+        );
+        return;
+      }
+
+      const knownCandidate = getKnownUntestedMovaModel(
+        experimentalVacuum.model,
+      );
+
+      if (knownCandidate) {
+        this.log.warn(
+          'Bekanntes, aber mit diesem Plugin noch nicht getestetes '
+          + `MOVA-Modell erkannt: ${knownCandidate.name} `
+          + `(${experimentalVacuum.model}).`,
+        );
+      } else {
+        this.log.warn(
+          `Nicht getestetes MOVA-Modell erkannt: ${experimentalVacuum.model}.`,
+        );
+      }
+      this.log.warn(
+        `Unterstützung für dieses Modell anfragen: ${MODEL_SUPPORT_REQUEST_URL}`,
+      );
+
+      if (this.experimentalModelMode === 'off') {
+        this.log.warn(
+          'Experimentelle Modellunterstützung ist deaktiviert. '
+          + 'Der Saugroboter wird nicht veröffentlicht.',
+        );
+        return;
+      }
+
+      this.selectedDevice = experimentalVacuum;
+      this.selectedDeviceIsExperimental = true;
     } catch (error: unknown) {
       const message =
-        error instanceof Error
+        error instanceof MovaCloudError || error instanceof MovaConfigurationError
           ? error.message
-          : String(error);
+          : 'Unexpected connection error; private error details omitted.';
 
       this.log.error(`MOVA-Cloud-Fehler: ${message}`);
+      this.connectRetryNeeded = isRetryableConnectError(error);
+
+      if (!this.connectRetryNeeded) {
+        this.log.error(
+          'MOVA hat die Anmeldung oder Einstellung abgelehnt. Es folgt kein '
+          + 'weiterer Versuch, damit das Konto nicht gesperrt wird. Bitte die '
+          + 'Plugin-Einstellungen prüfen und Homebridge neu starten.',
+        );
+      }
     }
   }
 
   private async publishMatterVacuum(): Promise<void> {
-    if (!this.cloud || !this.selectedDevice) {
+    await this.cloudReady;
+
+    if (!this.cloud) {
       this.log.warn(
         'Matter-Saugroboter kann ohne MOVA-Verbindung nicht veröffentlicht werden.',
       );
       return;
     }
 
+    if (!this.selectedDevice) {
+      return;
+    }
+
     try {
+      if (this.selectedDeviceIsExperimental) {
+        const status = await this.readExperimentalStatus();
+        const rooms = await this.readExperimentalRooms();
+        const report = createMovaDiagnosticReport(
+          this.selectedDevice,
+          status.value,
+          status.readable,
+          rooms.readable,
+          rooms.count,
+        );
+
+        this.log.warn(
+          `Bereinigter MOVA-Diagnosebericht: ${JSON.stringify(report)}`,
+        );
+        this.log.warn(
+          'Der Bericht enthält keine Zugangsdaten, Geräte-ID oder Raumnamen.',
+        );
+
+        if (this.experimentalModelMode === 'diagnostic') {
+          this.log.warn(
+            'Der sichere Diagnosemodus sendet keine Steuerbefehle und '
+            + 'veröffentlicht kein Matter-Gerät.',
+          );
+          return;
+        }
+
+        if (!status.readable) {
+          this.log.error(
+            'Das experimentelle Modell liefert keinen kompatiblen Status. '
+            + 'Die Matter-Veröffentlichung wird aus Sicherheitsgründen abgebrochen.',
+          );
+          return;
+        }
+
+        this.log.warn(
+          'Experimentelle Vollfreigabe ist aktiv. Steuerbefehle für dieses '
+          + 'Modell wurden vom Plugin-Autor nicht mit echter Hardware geprüft.',
+        );
+      }
+
       await registerMovaMatterVacuum(
         this.api,
         this.log,
         this.cloud,
         this.selectedDevice,
+        createMovaRoomStore(this.api.user.storagePath()),
       );
     } catch (error: unknown) {
       const message =
@@ -190,6 +362,14 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
         );
       }
 
+      return;
+    }
+
+    // The diagnostic mode must never be able to send a command.
+    if (
+      this.selectedDeviceIsExperimental
+      && this.experimentalModelMode !== 'enabled'
+    ) {
       return;
     }
 
@@ -415,6 +595,46 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       throw error;
     } finally {
       this.presetCommandRunning = false;
+    }
+  }
+
+  private async readExperimentalStatus(): Promise<{
+    readable: boolean;
+    value?: Awaited<ReturnType<MovaCloud['getVacuumStatus']>>;
+  }> {
+    try {
+      return {
+        readable: true,
+        value: await this.cloud!.getVacuumStatus(
+          this.selectedDevice!.did,
+        ),
+      };
+    } catch (error: unknown) {
+      this.log.warn(error instanceof MovaCloudError
+        ? error.message
+        : 'MOVA diagnostic status could not be read; private error details omitted.');
+      return { readable: false };
+    }
+  }
+
+  private async readExperimentalRooms(): Promise<{
+    readable: boolean;
+    count?: number;
+  }> {
+    try {
+      const rooms = await this.cloud!.getRooms(
+        this.selectedDevice!,
+      );
+
+      return {
+        readable: true,
+        count: rooms.length,
+      };
+    } catch (error: unknown) {
+      this.log.warn(error instanceof MovaCloudError
+        ? error.message
+        : 'MOVA diagnostic rooms could not be read; private error details omitted.');
+      return { readable: false };
     }
   }
 }

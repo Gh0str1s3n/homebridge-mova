@@ -71,6 +71,40 @@
     <label class="form-label" for="mova-password">MOVA-Passwort</label>
     <input class="form-control" id="mova-password" type="password" autocomplete="current-password">
   </div>
+  <details class="mb-3">
+    <summary>Region und weitere Modelle</summary>
+  <div class="mb-3">
+    <label class="form-label" for="mova-region">Cloud-Region des MOVA-Kontos</label>
+    <select class="form-select" id="mova-region">
+      <option value="eu">Europa</option>
+      <option value="us">USA und Kanada (experimentell)</option>
+      <option value="sg">Singapur (experimentell)</option>
+      <option value="cn">China (experimentell)</option>
+      <option value="ru">Russland (experimentell)</option>
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="mova-country">Land des MOVA-Kontos</label>
+    <input class="form-control" id="mova-country" type="text" maxlength="2" placeholder="DE">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="mova-language">Sprache der Cloud-Anfragen</label>
+    <select class="form-select" id="mova-language">
+      <option value="auto">Automatisch</option>
+      <option value="en">Englisch</option>
+      <option value="de">Deutsch</option>
+      <option value="fr">Französisch</option>
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="mova-experimental">Noch nicht getestete MOVA-Modelle</label>
+    <select class="form-select" id="mova-experimental">
+      <option value="off">Aus (empfohlen)</option>
+      <option value="diagnostic">Nur sichere Diagnose</option>
+      <option value="enabled">Voller Zugriff auf eigenes Risiko</option>
+    </select>
+  </div>
+  </details>
   <button class="btn btn-primary" id="discover-rooms" type="button">
     Räume aus der MOVA-App laden
   </button>
@@ -109,6 +143,10 @@
       name: document.getElementById('mova-name'),
       username: document.getElementById('mova-username'),
       password: document.getElementById('mova-password'),
+      region: document.getElementById('mova-region'),
+      country: document.getElementById('mova-country'),
+      language: document.getElementById('mova-language'),
+      experimental: document.getElementById('mova-experimental'),
       discover: document.getElementById('discover-rooms'),
       roomStatus: document.getElementById('room-status'),
       addPreset: document.getElementById('add-preset'),
@@ -133,6 +171,10 @@
       state.config.name = elements.name.value.trim() || 'MOVA';
       state.config.username = elements.username.value.trim();
       state.config.password = elements.password.value;
+      state.config.region = elements.region.value;
+      state.config.country = elements.country.value.trim().toUpperCase();
+      state.config.language = elements.language.value;
+      state.config.experimentalModelSupport = elements.experimental.value;
       state.config.roomCatalog = state.roomCatalog;
       state.config.presets = state.presets;
       state.config.platform = 'MovaVacuum';
@@ -238,6 +280,10 @@
     elements.name.addEventListener('input', updateConfig);
     elements.username.addEventListener('input', updateConfig);
     elements.password.addEventListener('input', updateConfig);
+    elements.region.addEventListener('change', updateConfig);
+    elements.country.addEventListener('input', updateConfig);
+    elements.language.addEventListener('change', updateConfig);
+    elements.experimental.addEventListener('change', updateConfig);
 
     elements.discover.addEventListener('click', async () => {
       elements.discover.disabled = true;
@@ -247,6 +293,9 @@
         const result = await homebridge.request('/discover-rooms', {
           username: elements.username.value.trim(),
           password: elements.password.value,
+          region: elements.region.value,
+          country: elements.country.value.trim(),
+          language: elements.language.value,
         });
 
         state.roomCatalog = Array.isArray(result.rooms)
@@ -381,6 +430,10 @@
       elements.name.value = state.config.name || 'MOVA';
       elements.username.value = state.config.username || '';
       elements.password.value = state.config.password || '';
+      elements.region.value = state.config.region || 'eu';
+      elements.country.value = state.config.country || '';
+      elements.language.value = state.config.language || 'auto';
+      elements.experimental.value = state.config.experimentalModelSupport || 'off';
       elements.roomStatus.textContent = state.roomCatalog.length > 0
         ? `${state.roomCatalog.length} gespeicherte Räume verfügbar.`
         : 'Noch keine Räume geladen.';
