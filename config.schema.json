@@ -107,6 +107,12 @@
             },
             "mapId": {
               "type": "integer"
+            },
+            "deviceId": {
+              "type": "string"
+            },
+            "deviceName": {
+              "type": "string"
             }
           },
           "required": [
@@ -130,6 +136,9 @@
             "name": {
               "type": "string",
               "minLength": 1
+            },
+            "deviceId": {
+              "type": "string"
             },
             "mode": {
               "oneOf": [

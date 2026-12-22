@@ -67,6 +67,7 @@ is adapted from the MIT-licensed
 ## Features
 
 - Native Matter robotic vacuum cleaner in Apple Home
+- Several robot vacuums in one MOVA account, each with its own rooms
 - Start cleaning, pause, resume and return to the dock
 - Live operational and battery status
 - Current room while cleaning, usually 10 to 30 seconds behind
@@ -137,6 +138,18 @@ child-bridge code.
 Homebridge may display **Matter not enabled** for the MOVA child bridge in this
 configuration. This is expected: the child bridge's own Matter node is disabled,
 while the external Matter vacuum remains active.
+
+### Several robot vacuums
+
+Every supported vacuum in the MOVA account is published as its own Matter
+accessory. Unverified models are included when **Unknown MOVA model support**
+is set to full access. A vacuum that is already paired stays paired. To add
+another one, open **External Accessories**, find the code labelled with its
+name and scan it in Apple Home. Each vacuum has its own code.
+
+With more than one vacuum, the room settings switches carry the name of their
+vacuum, and so do the related log messages. A switch that already exists keeps
+its name.
 
 ### Regional login
 
@@ -257,6 +270,10 @@ load the rooms from the MOVA account and create one or more presets. Rooms can
 be moved up or down to define their cleaning order. The command also encodes
 a suction level, water volume and repeat count for every room. This is an alpha
 feature because the MOVA firmware may apply some of those values globally.
+
+With several vacuums, choose the vacuum for each preset. Changing it clears the
+rooms of the preset, because room numbers differ between vacuums. Presets
+created with earlier versions belong to the vacuum that version published.
 
 The preset's **individual MOVA room settings** mode retains the cleaning type
 saved for each room in the MOVA app. The other preset modes intentionally use

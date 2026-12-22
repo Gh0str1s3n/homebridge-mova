@@ -190,6 +190,8 @@
         loading: 'MOVA-Räume werden geladen …',
         loadedFrom: '{count} Räume von {device} geladen: {rooms}.',
         loaded: '{count} MOVA-Räume wurden geladen.',
+        roomsFailed: 'Die Räume von {device} konnten nicht geladen werden.',
+        robot: 'Saugroboter',
         loadFirst: 'Bitte zuerst die Räume aus der MOVA-App laden.',
         savedRooms: '{count} gespeicherte Räume verfügbar.',
         noRooms: 'Noch keine Räume geladen.',
@@ -249,6 +251,8 @@
         loading: 'Loading MOVA rooms …',
         loadedFrom: '{count} rooms loaded from {device}: {rooms}.',
         loaded: '{count} MOVA rooms loaded.',
+        roomsFailed: 'The rooms of {device} could not be loaded.',
+        robot: 'Robot vacuum',
         loadFirst: 'Please load the rooms from the MOVA app first.',
         savedRooms: '{count} saved rooms available.',
         noRooms: 'No rooms loaded yet.',
@@ -361,8 +365,43 @@
       </div>
     `;
 
+    // The first vacuum comes first in the catalog. Presets of earlier versions
+    // name no vacuum and belong to it.
+    const getRobots = () => [...new Map(state.roomCatalog
+      .filter(room => room.deviceId)
+      .map(room => [room.deviceId, {
+        id: room.deviceId,
+        name: room.deviceName || room.deviceId,
+      }])).values()];
+
+    const getPresetRobotId = preset => preset.deviceId ?? getRobots()[0]?.id;
+
+    const getPresetRooms = preset => state.roomCatalog.filter(room =>
+      !room.deviceId || room.deviceId === getPresetRobotId(preset));
+
+    const renderRobotChoice = preset => {
+      const robots = getRobots();
+      const selected = getPresetRobotId(preset);
+
+      if (robots.length < 2 && (!preset.deviceId || robots[0]?.id === selected)) {
+        return '';
+      }
+
+      if (selected && !robots.some(robot => robot.id === selected)) {
+        robots.push({ id: selected, name: selected });
+      }
+
+      return `
+            <div class="col-md-6">
+              <label class="form-label">${t('robot')}</label>
+              <select class="form-select preset-robot">
+                ${robots.map(robot => `<option value="${escapeHtml(robot.id)}" ${robot.id === selected ? 'selected' : ''}>${escapeHtml(robot.name)}</option>`).join('')}
+              </select>
+            </div>`;
+    };
+
     const renderPreset = (preset, presetIndex) => {
-      const unusedRooms = state.roomCatalog.filter(room =>
+      const unusedRooms = getPresetRooms(preset).filter(room =>
         !preset.rooms.some(selected => selected.roomId === room.id));
 
       return `
@@ -385,7 +424,7 @@
                 <option value="2" ${preset.mode === 2 ? 'selected' : ''}>${t('modeBoth')}</option>
                 <option value="3" ${preset.mode === 3 ? 'selected' : ''}>${t('modeSequence')}</option>
               </select>
-            </div>
+            </div>${renderRobotChoice(preset)}
           </div>
           <div class="mova-muted mt-2">
             ${t('modeHint')}
@@ -438,17 +477,35 @@
           region: elements.region.value,
           country: elements.country.value.trim(),
           language: elements.language.value,
+          experimentalModelSupport: elements.experimental.value,
           uiLanguage,
         });
 
-        state.roomCatalog = Array.isArray(result.rooms)
-          ? result.rooms
-          : [];
-        elements.roomStatus.textContent = t('loadedFrom', {
-          count: state.roomCatalog.length,
-          device: result.device.name,
-          rooms: state.roomCatalog.map(room => room.name).join(', '),
-        });
+        // Keep the known rooms of a vacuum whose map could not be read.
+        state.roomCatalog = result.devices.flatMap(device => device.rooms
+          ? device.rooms.map(room => ({
+            ...room,
+            deviceId: device.did,
+            deviceName: device.name,
+          }))
+          : state.roomCatalog.filter(room => room.deviceId === device.did));
+
+        // With one vacuum it is certain which one the presets belong to.
+        if (result.devices.length === 1) {
+          for (const preset of state.presets) {
+            preset.deviceId ??= result.devices[0].did;
+          }
+        }
+
+        elements.roomStatus.textContent = result.devices
+          .map(device => device.rooms
+            ? t('loadedFrom', {
+              count: device.rooms.length,
+              device: device.name,
+              rooms: device.rooms.map(room => room.name).join(', '),
+            })
+            : t('roomsFailed', { device: device.name }))
+          .join(' ');
         await updateConfig();
         renderPresets();
         homebridge.toast.success(
@@ -478,6 +535,7 @@
       state.presets.push({
         id: createId(),
         name: `MOVA Preset ${state.presets.length + 1}`,
+        ...(getRobots().length > 0 ? { deviceId: getRobots()[0].id } : {}),
         mode: 'automatic',
         rooms: [],
       });
@@ -499,6 +557,11 @@
         preset.name = target.value;
       } else if (target.classList.contains('preset-mode')) {
         preset.mode = parseMode(target.value);
+      } else if (target.classList.contains('preset-robot')) {
+        // Room numbers only apply to the vacuum they were read from.
+        preset.deviceId = target.value;
+        preset.rooms = [];
+        renderPresets();
       } else if (
         target.classList.contains('room-setting')
         && preset.rooms[roomIndex]
@@ -529,7 +592,7 @@
       } else if (target.classList.contains('add-room')) {
         const select = target.closest('.input-group').querySelector('.room-to-add');
         const roomId = Number(select.value);
-        const room = state.roomCatalog.find(candidate => candidate.id === roomId);
+        const room = getPresetRooms(preset).find(candidate => candidate.id === roomId);
 
         if (room) {
           preset.rooms.push({

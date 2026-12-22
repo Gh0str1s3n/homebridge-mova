@@ -275,7 +275,7 @@ function platform(config) {
   const logs = [];
   const log = Object.fromEntries(['info', 'warn', 'error', 'debug'].map(level => [level, message => logs.push(message)]));
   const instance = new Platform(log, { platform: 'MovaVacuum', ...config }, {
-    on() {}, publishExternalMatterAccessories() { assert.fail('Unexpected Matter accessory'); },
+    on() {}, user: { storagePath: () => '/nonexistent' }, publishExternalMatterAccessories() { assert.fail('Unexpected Matter accessory'); },
   });
   return { instance, logs };
 }
@@ -287,7 +287,7 @@ test('missing credentials and invalid region config remain quiet and never conta
   }, { username: 'PRIVATE', password: 'PRIVATE', region: 'us' }]) {
     const { instance, logs } = platform(config);
     await instance.cloudReady;
-    await instance.publishMatterVacuum();
+    await instance.publishMatterVacuums();
     assert.equal(logs.join('\n').includes('PRIVATE'), false);
   }
   assert.equal(calls.length, 0);
@@ -311,7 +311,7 @@ test('platform passes Canadian config, logs safe errors and keeps V50 diagnostic
     username: 'PRIVATE', password: 'PRIVATE', region: 'us', country: 'CA',
     language: 'en', experimentalModelSupport: 'diagnostic',
   });
-  await instance.publishMatterVacuum();
+  await instance.publishMatterVacuums();
   assert.equal(logs.join('\n').includes('PRIVATE'), false);
   assert.ok(logs.some(line => line.includes('MOVA cloud diagnostic:')));
   assert.ok(logs.some(line => line.includes('Bereinigter MOVA-Diagnosebericht')));

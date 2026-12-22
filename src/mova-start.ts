@@ -56,6 +56,9 @@ export interface MovaRoomStore {
 export function createMovaRoomStore(storagePath: string): MovaRoomStore {
   const file = join(storagePath, 'homebridge-mova-rooms.json');
 
+  // Several vacuums can save their rooms at the same time.
+  let lastSave: Promise<void> = Promise.resolve();
+
   const readAll = async (): Promise<Record<string, unknown>> => {
     try {
       const content: unknown = JSON.parse(await readFile(file, 'utf8'));
@@ -79,16 +82,21 @@ export function createMovaRoomStore(storagePath: string): MovaRoomStore {
         : [];
     },
 
-    async save(did, rooms) {
-      const content = await readAll();
-      content[String(did)] = rooms.map(({ id, name, mapId }) => ({
-        id,
-        name,
-        mapId,
-      }));
-      await writeFile(file, `${JSON.stringify(content, null, 2)}\n`, {
-        mode: 0o600,
+    save(did, rooms) {
+      const saved = lastSave.then(async () => {
+        const content = await readAll();
+        content[String(did)] = rooms.map(({ id, name, mapId }) => ({
+          id,
+          name,
+          mapId,
+        }));
+        await writeFile(file, `${JSON.stringify(content, null, 2)}\n`, {
+          mode: 0o600,
+        });
       });
+
+      lastSave = saved.catch(() => undefined);
+      return saved;
     },
   };
 }

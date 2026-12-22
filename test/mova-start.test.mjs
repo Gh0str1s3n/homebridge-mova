@@ -34,7 +34,7 @@ function start(t, post) {
     platform: 'MovaVacuum', username: 'u', password: 'p',
   }, { on: (name, handler) => { events[name] = handler; } });
   let published = 0;
-  instance.publishMatterVacuum = async () => { published += 1; };
+  instance.publishMatterVacuums = async () => { published += 1; };
   events.didFinishLaunching();
   return {
     events, logs, logins: () => logins, published: () => published,
@@ -81,6 +81,17 @@ test('Herunterfahren beendet die Wiederholungen', async t => {
   await flush();
   assert.equal(run.logins(), 1);
   assert.equal(run.published(), 0);
+});
+
+test('gleichzeitiges Speichern verliert keine Räume', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'mova-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const store = createMovaRoomStore(dir);
+  await Promise.all(['1', '2', '3'].map(did =>
+    store.save(did, [{ id: 3, name: `Küche ${did}`, mapId: 1 }])));
+  for (const did of ['1', '2', '3']) {
+    assert.equal((await store.load(did))[0].name, `Küche ${did}`);
+  }
 });
 
 test('Wartezeiten wachsen bis zum Höchstwert', () => {

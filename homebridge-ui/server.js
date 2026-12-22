@@ -4,10 +4,12 @@ import {
 } from '@homebridge/plugin-ui-utils';
 
 import { MovaCloud } from '../dist/mova-cloud.js';
+import { getExperimentalModelMode } from '../dist/mova-devices.js';
 import {
-  isMovaVacuumModel,
-  isTestedMovaModel,
-} from '../dist/mova-devices.js';
+  getMovaVacuumName,
+  selectMovaVacuums,
+  sortMovaVacuums,
+} from '../dist/mova-vacuums.js';
 
 const texts = {
   de: {
@@ -61,28 +63,38 @@ class MovaUiServer extends HomebridgePluginUiServer {
       await cloud.login();
 
       const devices = await cloud.getDevices();
-      const device = devices.find(candidate =>
-        isTestedMovaModel(candidate.model))
-        ?? devices.find(candidate => isMovaVacuumModel(candidate.model));
+      const published = selectMovaVacuums(
+        devices,
+        getExperimentalModelMode(payload.experimentalModelSupport),
+      );
+      const vacuums = published.length > 0
+        ? published
+        : sortMovaVacuums(devices);
 
-      if (!device) {
+      if (vacuums.length === 0) {
         throw new Error(text.noVacuum);
       }
 
-      const rooms = await cloud.getRooms(device);
+      const results = await Promise.allSettled(
+        vacuums.map(vacuum => cloud.getRooms(vacuum)),
+      );
 
+      if (results.every(result => result.status === 'rejected')) {
+        throw results[0].reason;
+      }
+
+      // rooms is null for a vacuum whose map could not be read.
       return {
-        device: {
-          did: String(device.did),
-          model: device.model,
-          name: device.customName?.trim()
-            || device.deviceInfo?.displayName?.trim()
-            || text.vacuum,
-        },
-        rooms: rooms.map(room => ({
-          id: room.id,
-          name: room.name,
-          mapId: room.mapId,
+        devices: vacuums.map((vacuum, index) => ({
+          did: String(vacuum.did),
+          name: getMovaVacuumName(vacuum, text.vacuum),
+          rooms: results[index].status === 'fulfilled'
+            ? results[index].value.map(room => ({
+              id: room.id,
+              name: room.name,
+              mapId: room.mapId,
+            }))
+            : null,
         })),
       };
     } catch (error) {

@@ -21,6 +21,8 @@ export interface MovaPresetRoom {
 export interface MovaCleaningPreset {
   id: string;
   name: string;
+  // The vacuum the preset belongs to; without it the first one is used.
+  deviceId?: string;
   mode: MovaPresetMode;
   rooms: MovaPresetRoom[];
 }
@@ -137,9 +139,14 @@ export function parseMovaCleaningPresets(
 
     usedPresetIds.add(id);
 
+    const deviceId = typeof presetValue.deviceId === 'string'
+      ? presetValue.deviceId.trim()
+      : '';
+
     return [{
       id,
       name,
+      ...(deviceId ? { deviceId } : {}),
       mode,
       rooms,
     }];

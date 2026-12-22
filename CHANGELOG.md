@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.4.0-beta.0 - 2026-12-22
+
+### Added
+
+- **Several robot vacuums:** every supported vacuum in the MOVA account is
+  published with its own rooms, status, controls and room settings switch.
+  Unverified models are included when experimental full access is enabled.
+  Requested by @bubez81 in issue #1 and @catalinbulichi-dev in issue #12
+- **Presets per vacuum:** with more than one vacuum, the settings page asks
+  which one a preset belongs to
+- Log messages name the vacuum when there is more than one
+
+### Upgrade notes
+
+- A vacuum that is already paired stays paired, and existing presets and
+  switches are kept. Additional vacuums need to be paired once with their own
+  Matter code
+
+### Known limitations
+
+- The plugin author owns one vacuum. Two vacuums were only tested with a
+  simulated MOVA cloud so far
+
 ## 1.3.1 - 2026-12-22
 
 ### Added
