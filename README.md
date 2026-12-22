@@ -61,6 +61,7 @@ is adapted from the MIT-licensed
 - Native Matter robotic vacuum cleaner in Apple Home
 - Start cleaning, pause, resume and return to the dock
 - Live operational and battery status
+- Current room while cleaning, usually 10 to 30 seconds behind
 - Error reports when the vacuum is stuck, jammed or needs a tank or dust bag
 - Automatic reconnection when the MOVA cloud is unavailable at startup
 - Three clear cleaning modes: vacuum, mop, and vacuum and mop

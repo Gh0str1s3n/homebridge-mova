@@ -8,8 +8,10 @@ import {
 } from './mova-region.js';
 
 import {
+  decodeMovaRobotLocation,
   decodeMovaRooms,
   mergeMovaRoomCleaningSettings,
+  type MovaRobotLocation,
   type MovaRoom,
 } from './mova-map.js';
 import {
@@ -84,6 +86,7 @@ interface MovaPropertyResult {
   piid?: number;
   code?: number;
   value?: unknown;
+  out?: { piid?: number; value?: unknown }[];
 }
 
 interface MovaCommandResponse {
@@ -91,6 +94,14 @@ interface MovaCommandResponse {
   msg?: string;
   data?: {
     result?: MovaPropertyResult[];
+  };
+}
+
+interface MovaMapRequestResponse {
+  code?: number;
+  msg?: string;
+  data?: {
+    result?: MovaPropertyResult | MovaPropertyResult[];
   };
 }
 
@@ -148,6 +159,27 @@ export function decodeMovaMapObjectName(
     return decodeMovaMapObjectName(
       descriptor.object_name ?? descriptor.obj_name,
     );
+  }
+
+  return undefined;
+}
+
+// The answer to a map request names the map file in property 3 at the station
+// and in property 13, prefixed with a number, while the vacuum is moving.
+export function findMovaLiveMapFile(
+  output: readonly { piid?: number; value?: unknown }[],
+): string | undefined {
+  for (const piid of [3, 13]) {
+    const file = decodeMovaMapObjectName(
+      output.find(entry => entry.piid === piid)?.value,
+    )
+      ?.split(',')
+      .map(part => part.trim())
+      .find(part => part.includes('/'));
+
+    if (file) {
+      return file;
+    }
   }
 
   return undefined;
@@ -775,6 +807,76 @@ export class MovaCloud {
       storedRooms,
       currentRooms,
     );
+  }
+
+  // Asks the vacuum for its current map. This does not change the cleaning run.
+  async getRobotLocation(
+    device: MovaDevice,
+  ): Promise<MovaRobotLocation | undefined> {
+    const { did } = device;
+    const requestId = Math.floor(Math.random() * 9000) + 1000;
+    const response =
+      await this.postAuthenticated<MovaMapRequestResponse>(
+        this.getCommandEndpoint(),
+        {
+          did,
+          id: requestId,
+          data: {
+            did,
+            id: requestId,
+            method: 'action',
+            params: {
+              did,
+              siid: 6,
+              aiid: 1,
+              in: [{
+                piid: 2,
+                value: '{"req_type":1,"frame_type":"I","force_type":1}',
+              }],
+            },
+            from: 'XXXXXX',
+          },
+        },
+      );
+
+    if (response?.code !== 0) {
+      throw this.responseError(
+        'Live-Karte konnte nicht angefragt werden.', response, 'device-command',
+      );
+    }
+
+    const result = response.data?.result;
+    const output = (Array.isArray(result) ? result[0] : result)?.out;
+    const file = Array.isArray(output)
+      ? findMovaLiveMapFile(output)
+      : undefined;
+
+    if (!file) {
+      return undefined;
+    }
+
+    const downloadUrl =
+      await this.postAuthenticated<MovaDownloadUrlResponse>(
+        `https://${this.regionSettings.domain}/dreame-user-iot/iotfile/getDownloadUrl`,
+        {
+          did,
+          model: device.model,
+          filename: file,
+          region: this.regionSettings.region,
+        },
+      );
+
+    if (downloadUrl?.code !== 0 || typeof downloadUrl.data !== 'string' || !downloadUrl.data) {
+      throw this.responseError(
+        'Download der Live-Karte konnte nicht vorbereitet werden.', downloadUrl, 'map-url',
+      );
+    }
+
+    const encodedMap = decodeMovaMapPayload(
+      await this.downloadMap<unknown>(downloadUrl.data),
+    );
+
+    return encodedMap ? decodeMovaRobotLocation(encodedMap) : undefined;
   }
 
   private async sendAction(

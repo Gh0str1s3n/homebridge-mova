@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0-beta.0 - unreleased
+## 1.3.0-beta.1 - unreleased
 
 - Keep trying to reach the MOVA cloud when it is unavailable at startup, with
   growing pauses; rejected logins are never repeated automatically
@@ -8,6 +8,10 @@
   readable map
 - Report why the vacuum needs attention to Apple Home, such as stuck, jammed
   brush or wheel, full dust bag, and water tank problems while mopping
+- Show the room the vacuum is currently cleaning in Apple Home
+- Report a run waiting for the water tank as paused, and show filling the tank
+  and emptying the dust bin as separate states
+- Keep a run active while the vacuum washes its mop in between
 - Combine the cleaning presets with regional login and experimental model
   support, and add those options to the custom settings page
 

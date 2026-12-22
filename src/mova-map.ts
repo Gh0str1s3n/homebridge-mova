@@ -250,6 +250,83 @@ export function decodeMovaRooms(
     });
 }
 
+export interface MovaRobotLocation {
+  roomId: number;
+  timestamp?: number;
+}
+
+// Reads the room below the vacuum from a live map. Unlike a saved map, a live
+// map stores the room number in the upper six bits of each pixel.
+export function decodeMovaRobotLocation(
+  encodedMap: string,
+): MovaRobotLocation | undefined {
+  const map = inflateSync(Buffer.from(
+    encodedMap.replace(/-/g, '+').replace(/_/g, '/'),
+    'base64',
+  ));
+
+  if (map.length < 27 || map.readInt8(4) !== 73) {
+    return undefined;
+  }
+
+  const gridSize = map.readInt16LE(17);
+  const width = map.readInt16LE(19);
+  const height = map.readInt16LE(21);
+  const metadataOffset = 27 + width * height;
+
+  if (
+    gridSize <= 0
+    || width <= 0
+    || height <= 0
+    || map.length < metadataOffset
+  ) {
+    return undefined;
+  }
+
+  const column = Math.floor(
+    (map.readInt16LE(5) - map.readInt16LE(23)) / gridSize,
+  );
+  const row = Math.floor(
+    (map.readInt16LE(7) - map.readInt16LE(25)) / gridSize,
+  );
+
+  if (column < 0 || row < 0 || column >= width || row >= height) {
+    return undefined;
+  }
+
+  const roomId = map[27 + row * width + column]! >> 2;
+
+  if (roomId < 1 || roomId > 61) {
+    return undefined;
+  }
+
+  let metadata: { sa?: unknown; timestamp_ms?: unknown } = {};
+
+  try {
+    metadata = JSON.parse(
+      map.subarray(metadataOffset).toString('utf8').replace(/\0+$/u, ''),
+    ) as typeof metadata;
+  } catch {
+    // The position is still usable without the additional data.
+  }
+
+  // Rooms that are only crossed on the way are not being cleaned.
+  const orderedRoomIds = Array.isArray(metadata.sa)
+    ? metadata.sa.map(entry => Number(Array.isArray(entry) ? entry[0] : entry))
+    : [];
+
+  if (orderedRoomIds.length > 0 && !orderedRoomIds.includes(roomId)) {
+    return undefined;
+  }
+
+  const timestamp = Number(metadata.timestamp_ms);
+
+  return {
+    roomId,
+    ...(Number.isFinite(timestamp) && timestamp > 0 ? { timestamp } : {}),
+  };
+}
+
 export function mergeMovaRoomCleaningSettings(
   storedRooms: readonly MovaRoom[],
   currentRooms: readonly MovaRoom[],

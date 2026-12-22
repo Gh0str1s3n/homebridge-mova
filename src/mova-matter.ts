@@ -23,6 +23,25 @@ const ROOM_RETRY_DELAYS_MS = [5_000, 15_000, 30_000];
 // Cleaning, returning, emptying the bin, washing the mop or filling the tank.
 const ACTIVE_OPERATIONAL_STATES = [1, 64, 67, 68, 69];
 
+// A live map that is older no longer tells where the vacuum is.
+const LIVE_MAP_MAX_AGE_MS = 60_000;
+
+export function getRunMode(
+  status: MovaVacuumStatus,
+  operationalState: number,
+): number {
+  if (operationalState === 1 || operationalState === 2) {
+    return 1;
+  }
+
+  // Washing the mop or filling the tank in between does not end the run.
+  const taskIsOpen = (status.taskStatus ?? 0) > 0;
+  const stationBreak = [67, 68, 69].includes(operationalState)
+    || status.state === 10;
+
+  return taskIsOpen && stationBreak ? 1 : 0;
+}
+
 export const MOVA_CLEANING_MODES = [
   {
     label: 'Saugen',
@@ -139,6 +158,17 @@ export function getLiveOperationalState(
   }
 
   if (
+    status.state === 20
+    || status.selfWashBaseStatus === 5
+  ) {
+    return 69;
+  }
+
+  if (status.state === 22 || status.state === 34) {
+    return 67;
+  }
+
+  if (
     status.state === 5
     || status.state === 10
     || status.chargingStatus === 5
@@ -150,6 +180,7 @@ export function getLiveOperationalState(
 
   if (
     status.state === 3
+    || status.state === 21
     || status.status === 1
     || (
       status.taskStatus !== undefined
@@ -360,6 +391,10 @@ export async function registerMovaMatterVacuum(
   let lastStatusSignature = '';
   let statusErrorWasLogged = false;
   let lastFaultLabel: string | undefined;
+  let currentRoomId: number | null = null;
+  let locationRequestRunning = false;
+  let locationErrorWasLogged = false;
+  let vacuumIsCleaning = false;
   let immediateStatusTimer: NodeJS.Timeout | undefined;
 
   const updateMatterState = async (
@@ -405,6 +440,62 @@ export async function registerMovaMatterVacuum(
     }
   };
 
+  const setCurrentRoom = async (roomId: number | null): Promise<void> => {
+    if (roomId === currentRoomId) {
+      return;
+    }
+
+    await matter.updateAccessoryState(
+      uuid,
+      'serviceArea',
+      { currentArea: roomId },
+    );
+    currentRoomId = roomId;
+
+    if (roomId !== null) {
+      log.info(`${displayName} ist jetzt hier: ${roomById.get(roomId)?.name}.`);
+    }
+  };
+
+  // Runs beside the status updates, so a slow map never delays them.
+  const updateCurrentRoom = async (): Promise<void> => {
+    if (rooms.length === 0 || locationRequestRunning) {
+      return;
+    }
+
+    locationRequestRunning = true;
+
+    try {
+      const location = await cloud.getRobotLocation(device);
+      const isCurrent = location?.timestamp === undefined
+        || Date.now() - location.timestamp <= LIVE_MAP_MAX_AGE_MS;
+
+      // Without a clear answer the last known room stays. The run may also
+      // have ended while the map was loading.
+      if (
+        location
+        && isCurrent
+        && vacuumIsCleaning
+        && roomById.has(location.roomId)
+      ) {
+        await setCurrentRoom(location.roomId);
+      }
+
+      locationErrorWasLogged = false;
+    } catch (error: unknown) {
+      if (!locationErrorWasLogged) {
+        const message = error instanceof Error
+          ? error.message
+          : String(error);
+
+        log.warn(`MOVA-Live-Raum konnte nicht gelesen werden: ${message}`);
+        locationErrorWasLogged = true;
+      }
+    } finally {
+      locationRequestRunning = false;
+    }
+  };
+
   const logFaultChange = (
     fault: MovaFaultResult | undefined,
     errorCode: number | undefined,
@@ -443,11 +534,7 @@ export async function registerMovaMatterVacuum(
         selectedCleaningMode !== 0,
       );
       const newOperationalState = fault ? 3 : reportedOperationalState;
-      const runMode =
-        newOperationalState === 1
-        || newOperationalState === 2
-          ? 1
-          : 0;
+      const runMode = getRunMode(liveStatus, newOperationalState);
 
       await updateMatterState(
         runMode,
@@ -455,6 +542,13 @@ export async function registerMovaMatterVacuum(
         fault?.matterError,
       );
       logFaultChange(fault, liveStatus.errorCode);
+      vacuumIsCleaning = newOperationalState === 1;
+
+      if (vacuumIsCleaning) {
+        void updateCurrentRoom();
+      } else if (runMode === 0) {
+        await setCurrentRoom(null);
+      }
 
       if (liveStatus.battery !== undefined) {
         const liveBattery =
