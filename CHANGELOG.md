@@ -1,24 +1,42 @@
 # Changelog
 
-## 1.3.0-beta.3 - unreleased
+## 1.3.0 - 2026-12-22
 
-- Keep trying to reach the MOVA cloud when it is unavailable at startup, with
-  growing pauses; rejected logins are never repeated automatically
-- Remember the last known rooms so room selection survives a startup without a
+First stable release since 1.0.1. It also contains everything from the 1.1.0
+alpha and 1.2.0 beta versions listed below.
+
+### Added
+
+- **Current room:** Apple Home shows the room the vacuum is cleaning
+- **Progress:** rooms of a run are reported as waiting, being cleaned, done or
+  skipped; Apple Home shows this as a ring around the pause button
+- **Room settings switch:** a switch named "Raumeinstellungen" cleans every
+  room the way it is configured in the MOVA app. It needs HAP enabled for the
+  MOVA child bridge and its HomeKit code added to Apple Home once
+- **Suction:** quiet and maximum suction for vacuuming and for vacuuming and
+  mopping
+- **Error reports:** Apple Home shows why the vacuum needs attention, such as
+  stuck, jammed brush or wheel, full dust bag, or a water tank problem
+- **Cleaning presets (experimental):** ordered rooms with their own suction,
+  water and repeat count, started with a switch
+- **Regional login and other MOVA models (experimental):** both are untested on
+  real hardware outside EU/Germany and the E40 Ultra
+
+### Changed
+
+- Keep trying to reach the MOVA cloud when it is unavailable at startup;
+  rejected logins are never repeated automatically
+- Remember the last known rooms, so room selection survives a startup without a
   readable map
-- Report why the vacuum needs attention to Apple Home, such as stuck, jammed
-  brush or wheel, full dust bag, and water tank problems while mopping
-- Add a switch that uses the settings saved for every room in the MOVA app
-- Add quiet and maximum suction to vacuuming and to vacuuming and mopping
-- Show which rooms of a run are waiting, being cleaned, done or skipped
+- Show filling the water tank and emptying the dust bin as separate states
+
+### Fixed
+
 - Start rooms with the suction level and water volume set on the vacuum instead
   of always sending the lowest values
-- Show the room the vacuum is currently cleaning in Apple Home
-- Report a run waiting for the water tank as paused, and show filling the tank
-  and emptying the dust bin as separate states
-- Keep a run active while the vacuum washes its mop in between
-- Combine the cleaning presets with regional login and experimental model
-  support, and add those options to the custom settings page
+- Keep a run active while the vacuum washes its mop, empties its dust bin or
+  charges in between
+- Report a run that waits for the water tank as paused instead of stopped
 
 ## 1.2.0-beta.2 - 2026-08-31
 

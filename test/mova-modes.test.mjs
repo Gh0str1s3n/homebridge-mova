@@ -30,22 +30,42 @@ test('erkennt Raumeinstellungen und Saugstufen am Roboterstatus', () => {
   assert.deepEqual([0, 1, 2, 4, 5, 6, 7].filter(modeUsesMop), [1, 2, 6, 7]);
 });
 
-test('Raumfortschritt: durchquert, erledigt, übersprungen', () => {
+const statuses = run => run.list().map(entry => entry.status);
+const stay = (run, roomId, sightings) => {
+  for (let index = 0; index < sightings; index += 1) run.visit(roomId);
+};
+
+// Order and times taken from a real run on 2026-12-22: the station is in room 2.
+test('Raumfortschritt: Losfahren und Durchqueren zählen nicht als gereinigt', () => {
+  const run = new MovaRunProgress();
+  run.start([5, 1, 3, 2]);
+  stay(run, 2, 3);
+  assert.deepEqual(statuses(run), [0, 0, 0, 1]);
+  stay(run, 5, 73);
+  assert.deepEqual(statuses(run), [1, 0, 0, 0]);
+  stay(run, 2, 1);
+  assert.deepEqual(statuses(run), [3, 0, 0, 1]);
+  stay(run, 5, 1);
+  assert.deepEqual(statuses(run), [3, 0, 0, 0]);
+  stay(run, 5, 30);
+  assert.deepEqual(statuses(run), [1, 0, 0, 0]);
+  stay(run, 2, 1);
+  stay(run, 5, 1);
+  stay(run, 1, 40);
+  assert.deepEqual(statuses(run), [3, 1, 0, 0]);
+  stay(run, 3, 20);
+  stay(run, 2, 20);
+  run.finish(false);
+  assert.deepEqual(statuses(run), [3, 3, 3, 3]);
+});
+
+test('Raumfortschritt: Abbruch, übersprungene Räume und unbekannte Position', () => {
   const run = new MovaRunProgress();
   run.start([2, 3, 4]);
-  run.visit(2);
-  run.visit(3);
-  assert.deepEqual(run.list().map(entry => entry.status), [0, 1, 0]);
-  run.visit(3);
-  run.visit(2);
-  assert.deepEqual(run.list().map(entry => entry.status), [1, 3, 0]);
-  run.finish(false);
-  assert.deepEqual(run.list().map(entry => entry.status), [3, 3, 2]);
-
-  run.start([2, 3]);
-  run.visit(2);
+  stay(run, 2, 10);
+  stay(run, 3, 10);
   run.finish(true);
-  assert.deepEqual(run.list().map(entry => entry.status), [2, 2]);
+  assert.deepEqual(statuses(run), [3, 2, 2]);
 
   run.start([2]);
   run.finish(false);

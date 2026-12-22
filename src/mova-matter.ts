@@ -40,17 +40,18 @@ const LIVE_MAP_MAX_AGE_MS = 60_000;
 export function getRunMode(
   status: MovaVacuumStatus,
   operationalState: number,
+  cancelled = false,
 ): number {
   if (operationalState === 1 || operationalState === 2) {
     return 1;
   }
 
-  // Washing the mop or filling the tank in between does not end the run.
+  // Washing the mop, emptying the dust bin or charging in between does not end
+  // the run. State 5 is the way home after the work is done.
   const taskIsOpen = (status.taskStatus ?? 0) > 0;
-  const stationBreak = [67, 68, 69].includes(operationalState)
-    || status.state === 10;
+  const stationBreak = operationalState >= 64 && status.state !== 5;
 
-  return taskIsOpen && stationBreak ? 1 : 0;
+  return taskIsOpen && stationBreak && !cancelled ? 1 : 0;
 }
 
 function getOperationalState(device: MovaDevice): number {
@@ -542,7 +543,11 @@ export async function registerMovaMatterVacuum(
         roomSettings.isActive() || modeUsesMop(selectedCleaningMode),
       );
       const newOperationalState = fault ? 3 : reportedOperationalState;
-      const runMode = getRunMode(liveStatus, newOperationalState);
+      const runMode = getRunMode(
+        liveStatus,
+        newOperationalState,
+        runWasCancelled,
+      );
 
       await updateMatterState(
         runMode,

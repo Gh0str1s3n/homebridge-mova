@@ -46,6 +46,10 @@ test('liest den Kartenverweis an der Station und während der Fahrt', () => {
   assert.equal(findMovaLiveMapFile([{ piid: 5, value: '123' }]), undefined);
 });
 
+test('Abbruch über Apple Home beendet die Reinigung auch bei offener Aufgabe', () => {
+  assert.equal(getRunMode({ state: 6, taskStatus: 3 }, 65, true), 0);
+});
+
 // Values recorded from a real MOVA E40 Ultra on 2026-12-22.
 test('ordnet die Zustände der echten Testfahrt richtig ein', () => {
   for (const [status, operationalState, runMode] of [
@@ -54,6 +58,10 @@ test('ordnet die Zustände der echten Testfahrt richtig ein', () => {
     [{ state: 20, status: 18, taskStatus: 3, chargingStatus: 1, battery: 100 }, 69, 1],
     [{ state: 12, status: 18, taskStatus: 3, chargingStatus: 2, battery: 99 }, 1, 1],
     [{ state: 5, status: 3, taskStatus: 3, chargingStatus: 5, battery: 98 }, 64, 0],
+    [{ state: 28, status: 3, taskStatus: 3, battery: 92 }, 64, 1],
+    [{ state: 6, status: 6, taskStatus: 3, chargingStatus: 1, battery: 92 }, 65, 1],
+    [{ state: 22, status: 18, taskStatus: 3, chargingStatus: 1, battery: 92 }, 67, 1],
+    [{ state: 10, status: 3, taskStatus: 3, chargingStatus: 5, battery: 90 }, 64, 1],
     [{ state: 22, status: 6, taskStatus: 0, chargingStatus: 1, battery: 98 }, 67, 0],
     [{ state: 9, status: 6, taskStatus: 0, chargingStatus: 1, battery: 97 }, 68, 0],
     [{ state: 20, status: 6, taskStatus: 0, chargingStatus: 1, battery: 97 }, 69, 0],

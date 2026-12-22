@@ -67,7 +67,7 @@ is adapted from the MIT-licensed
 - Vacuum, mop, and vacuum and mop, the first and last also with quiet or maximum
   suction
 - Switch for the settings saved for every room in the MOVA app
-- Progress of the selected rooms, for controllers that show it
+- Progress of the selected rooms, shown in Apple Home as a ring
 - Selection of one or multiple rooms from the saved MOVA map
 - Experimental ordered cleaning presets with per-room power, water and repeat
   settings
@@ -116,8 +116,9 @@ Equivalent configuration:
 Run the plugin as a child bridge. Without cleaning presets, the recommended
 setup is **Matter externals-only mode** with HAP disabled. In the stored bridge
 configuration, `matter.enabled` is `false`, `matter.externalsOnly` is `true`
-and `hap.enabled` is `false`. For presets or the room settings switch, keep Matter in
-externals-only mode but enable HAP so Homebridge can publish their switches.
+and `hap.enabled` is `false`. For presets or the room settings switch, keep
+Matter in externals-only mode but enable HAP so Homebridge can publish their
+switches.
 
 Restart Homebridge after saving the configuration. Homebridge publishes the
 vacuum as a separate external Matter accessory. Open the plugin actions and
@@ -217,11 +218,28 @@ the vacuum. Starting without a room selection performs a complete cleaning.
 Apple Home displays **Vacuum**, **Mop**, and **Vacuum and Mop**. The selected
 mode is applied uniformly to every selected room.
 
-To clean every room the way it is configured in the MOVA app, turn on the
-**Raumeinstellungen** (room settings) switch and start the vacuum as usual.
-Choosing a cleaning mode for the vacuum turns the switch off again, except when
-a scene sets both together. The switch needs HAP enabled for the MOVA child
-bridge, whose HomeKit code is added to Apple Home in addition to the vacuum.
+Vacuum, and vacuum and mop, can also be set to quiet or maximum suction.
+Apple Home shows the regular setting as **Automatic**. It uses the suction level
+last set on the vacuum.
+
+### Room settings switch
+
+The **Raumeinstellungen** (room settings) switch cleans every room the way it
+is configured in the MOVA app, for example one room vacuumed only and the next
+one mopped as well. To add it:
+
+1. Open **Bridge Settings** of the plugin in Homebridge, enable HAP, save and
+   restart the child bridge.
+2. Scan the HomeKit code shown there with Apple Home. This is a second code; the
+   vacuum itself stays paired.
+
+Turn the switch on, select the rooms and start the vacuum. The mode shown for
+the vacuum does not matter then and can change from room to room. Choosing
+another mode afterwards turns the switch off again, except when a scene sets
+both together. Changes made in the MOVA app are taken over.
+
+If Homebridge shows the bridge as paired although it is not in Apple Home, reset
+the pairing of that child bridge first.
 
 ## Experimental cleaning presets
 
