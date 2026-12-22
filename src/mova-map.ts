@@ -217,7 +217,7 @@ export function decodeMovaRooms(
     }
   }
 
-  return [...roomIds]
+  return withUniqueRoomNames([...roomIds]
     .sort((a, b) => a - b)
     .map((roomId): MovaRoom => {
       const segment = expandedData.seg_inf?.[String(roomId)];
@@ -247,7 +247,29 @@ export function decodeMovaRooms(
         index,
         ...(cleaningSettings ? { cleaningSettings } : {}),
       };
-    });
+    }));
+}
+
+// Matter rejects the whole vacuum when two rooms have the same name.
+export function withUniqueRoomNames(rooms: readonly MovaRoom[]): MovaRoom[] {
+  const takenNames = new Set(rooms.map(room => room.name));
+  const usedNames = new Set<string>();
+
+  return rooms.map(room => {
+    let name = room.name;
+
+    for (let number = 2; usedNames.has(name); number += 1) {
+      const numberedName = `${room.name} ${number}`;
+
+      if (!takenNames.has(numberedName)) {
+        name = numberedName;
+        takenNames.add(name);
+      }
+    }
+
+    usedNames.add(name);
+    return name === room.name ? room : { ...room, name };
+  });
 }
 
 export interface MovaRobotLocation {

@@ -11,6 +11,7 @@ import type {
   MovaVacuumStatus,
 } from './mova-cloud.js';
 import { getMovaFault, type MovaFaultResult } from './mova-faults.js';
+import { withUniqueRoomNames } from './mova-map.js';
 import type { MovaRoomStore } from './mova-start.js';
 
 import {
@@ -285,7 +286,9 @@ async function loadRooms(
     });
   }
 
-  const savedRooms = await roomStore.load(device.did);
+  const savedRooms = withUniqueRoomNames(
+    await roomStore.load(device.did),
+  );
 
   log.warn(
     savedRooms.length > 0

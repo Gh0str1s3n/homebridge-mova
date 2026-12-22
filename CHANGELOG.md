@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0-beta.1 - 2026-12-22
+
+### Fixed
+
+- A vacuum with two rooms of the same name is published again. Matter rejects
+  duplicate names, so they are numbered, for example "Bathroom" and
+  "Bathroom 2". Thanks to @catalinbulichi-dev for the report in issue #12
+
 ## 1.4.0-beta.0 - 2026-12-22
 
 ### Added

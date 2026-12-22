@@ -5,6 +5,7 @@ import { deflateSync } from 'node:zlib';
 import {
   decodeMovaRooms,
   mergeMovaRoomCleaningSettings,
+  withUniqueRoomNames,
 } from '../dist/mova-map.js';
 
 function createEncodedMap(metadata) {
@@ -25,6 +26,22 @@ function createEncodedMap(metadata) {
 
   return deflateSync(expanded).toString('base64');
 }
+
+test('gleichnamige Räume werden nummeriert', () => {
+  const name = Buffer.from('Bathroom').toString('base64');
+  const rooms = decodeMovaRooms(createEncodedMap({
+    seg_inf: { 1: { type: 0, name }, 2: { type: 0, name }, 3: { type: 4, index: 0 } },
+  }));
+  assert.deepEqual(rooms.map(room => [room.id, room.name]), [
+    [1, 'Bathroom'], [2, 'Bathroom 2'], [3, 'Küche'],
+  ]);
+
+  const unique = names => withUniqueRoomNames(
+    names.map((roomName, id) => ({ id, name: roomName })),
+  ).map(room => room.name);
+  assert.deepEqual(unique(['Bad', 'Bad', 'Bad 2', 'Bad']), ['Bad', 'Bad 3', 'Bad 2', 'Bad 4']);
+  assert.deepEqual(unique(['Bad', 'Flur']), ['Bad', 'Flur']);
+});
 
 test('liest individuelle Reinigungswerte aus MOVA cleanset', () => {
   const encodedMap = createEncodedMap({
