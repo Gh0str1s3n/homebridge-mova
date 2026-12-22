@@ -14,6 +14,7 @@ import {
 test('unterscheidet getestete, unbekannte und fremde Gerätemodelle', () => {
   assert.equal(isTestedMovaModel('mova.vacuum.r9504a'), true);
   assert.equal(isTestedMovaModel('mova.vacuum.r5732a'), true);
+  assert.equal(isTestedMovaModel('mova.vacuum.r2491a'), true);
   assert.equal(isTestedMovaModel('mova.vacuum.unknown'), false);
   assert.equal(isMovaVacuumModel('mova.vacuum.unknown'), true);
   assert.equal(isMovaVacuumModel('mova.washer.unknown'), false);
@@ -35,6 +36,19 @@ test('ordnet bekannte Community-Kandidaten zu, ohne sie freizuschalten', () => {
     undefined,
   );
   assert.equal(isTestedMovaModel('mova.vacuum.r5730c'), false);
+
+  for (const [model, name] of [
+    ['dreame.vacuum.r2427a', 'MOVA E30 Ultra'],
+    ['mova.vacuum.r6710a', 'MOVA E50 Pro Ultra'],
+    ['mova.vacuum.r5766h', 'MOVA Z70 Ultra Roller Complete'],
+    ['mova.vacuum.r5766q', 'MOVA Z70 Ultra Roller Complete'],
+  ]) {
+    assert.equal(getKnownUntestedMovaModel(model)?.name, name);
+    assert.equal(isMovaVacuumModel(model), true);
+    assert.equal(isTestedMovaModel(model), false);
+  }
+
+  assert.equal(isMovaVacuumModel('dreame.vacuum.unknown'), false);
 });
 
 test('Kandidatenkennungen sind eindeutig und überschneiden sich nicht mit getesteten Modellen', () => {
@@ -43,7 +57,7 @@ test('Kandidatenkennungen sind eindeutig und überschneiden sich nicht mit getes
   );
 
   assert.equal(new Set(candidates).size, candidates.length);
-  assert.ok(candidates.every(model => model.startsWith('mova.vacuum.')));
+  assert.ok(candidates.every(model => isMovaVacuumModel(model)));
   assert.ok(
     candidates.every(model => !TESTED_MOVA_MODELS.includes(model)),
   );

@@ -9,6 +9,21 @@ import {
   isTestedMovaModel,
 } from '../dist/mova-devices.js';
 
+const texts = {
+  de: {
+    credentials: 'Bitte zuerst MOVA-E-Mail-Adresse und Passwort eingeben.',
+    noVacuum: 'Im MOVA-Konto wurde kein MOVA-Saugroboter gefunden.',
+    vacuum: 'MOVA Saugroboter',
+    failed: 'MOVA-Räume konnten nicht geladen werden',
+  },
+  en: {
+    credentials: 'Please enter your MOVA email address and password first.',
+    noVacuum: 'No MOVA robot vacuum was found in this MOVA account.',
+    vacuum: 'MOVA robot vacuum',
+    failed: 'MOVA rooms could not be loaded',
+  },
+};
+
 class MovaUiServer extends HomebridgePluginUiServer {
   constructor() {
     super();
@@ -22,6 +37,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
   }
 
   async discoverRooms(payload) {
+    const text = payload?.uiLanguage === 'de' ? texts.de : texts.en;
     const username = typeof payload?.username === 'string'
       ? payload.username.trim()
       : '';
@@ -31,7 +47,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
 
     if (!username || !password) {
       throw new RequestError(
-        'Bitte zuerst MOVA-E-Mail-Adresse und Passwort eingeben.',
+        text.credentials,
         { status: 400 },
       );
     }
@@ -50,9 +66,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
         ?? devices.find(candidate => isMovaVacuumModel(candidate.model));
 
       if (!device) {
-        throw new Error(
-          'Im MOVA-Konto wurde kein MOVA-Saugroboter gefunden.',
-        );
+        throw new Error(text.noVacuum);
       }
 
       const rooms = await cloud.getRooms(device);
@@ -63,7 +77,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
           model: device.model,
           name: device.customName?.trim()
             || device.deviceInfo?.displayName?.trim()
-            || 'MOVA Saugroboter',
+            || text.vacuum,
         },
         rooms: rooms.map(room => ({
           id: room.id,
@@ -77,7 +91,7 @@ class MovaUiServer extends HomebridgePluginUiServer {
         : String(error);
 
       throw new RequestError(
-        `MOVA-Räume konnten nicht geladen werden: ${message}`,
+        `${text.failed}: ${message}`,
         { status: 400 },
       );
     }

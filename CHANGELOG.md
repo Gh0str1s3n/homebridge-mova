@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.1 - Unreleased
+
+### Added
+
+- **MOVA P10 Pro Ultra** (`mova.vacuum.r2491a`) works without experimental
+  model support. Confirmed by its owners in issue #7
+- **MOVA E30 Ultra** (`dreame.vacuum.r2427a`) is detected although it reports a
+  Dreame identifier. Experimental; thanks to @DomeyS and @teamplayer82
+- **MOVA E50 Pro Ultra** (`mova.vacuum.r6710a`) and two more identifiers of the
+  **MOVA Z70 Ultra Roller Complete** (`r5766h`, `r5766q`) are recognized by
+  name. Experimental; thanks to @DomeyS, @AMasterNewton and @thiroxx
+- **English settings page:** the page now follows the language of the
+  Homebridge UI, German or English. Thanks to @GuillaumeAllain for the first
+  English version
+
+### Known limitations
+
+- On the P10 Pro Ultra, CleanGenius can override the cleaning mode chosen in
+  Apple Home. Turn it off in the MOVAhome app if you notice this
+- On the Z70 Ultra Roller Complete `r5766h`, the room list could not be read in
+  the only report so far (issue #6)
+
 ## 1.3.0 - 2026-12-22
 
 First stable release since 1.0.1. It also contains everything from the 1.1.0

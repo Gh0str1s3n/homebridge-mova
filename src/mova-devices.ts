@@ -6,9 +6,12 @@ import type {
 export const MODEL_SUPPORT_REQUEST_URL =
   'https://github.com/Gh0str1s3n/homebridge-mova/issues/new?template=new-mova-model.yml';
 
+// The P10 Pro Ultra was confirmed by its owners, including all controls and
+// room selection: https://github.com/Gh0str1s3n/homebridge-mova/issues/7
 export const TESTED_MOVA_MODELS = [
   'mova.vacuum.r9504a',
   'mova.vacuum.r5732a',
+  'mova.vacuum.r2491a',
 ] as const;
 
 export interface MovaModelCandidate {
@@ -56,10 +59,6 @@ export const KNOWN_UNTESTED_MOVA_MODELS = [
   {
     name: 'MOVA P10 Ultra',
     models: ['mova.vacuum.r2462a'],
-  },
-  {
-    name: 'MOVA P10 Pro Ultra',
-    models: ['mova.vacuum.r2491a'],
   },
   {
     name: 'MOVA P10 Pro Ultra Gen 2',
@@ -147,7 +146,11 @@ export const KNOWN_UNTESTED_MOVA_MODELS = [
   },
   {
     name: 'MOVA Z70 Ultra Roller Complete',
-    models: ['mova.vacuum.r5765h'],
+    models: [
+      'mova.vacuum.r5765h',
+      'mova.vacuum.r5766h',
+      'mova.vacuum.r5766q',
+    ],
   },
   {
     name: 'MOVA S70 Roller',
@@ -173,6 +176,14 @@ export const KNOWN_UNTESTED_MOVA_MODELS = [
   {
     name: 'MOVA E20s Pro',
     models: ['mova.vacuum.r2569c'],
+  },
+  {
+    name: 'MOVA E30 Ultra',
+    models: ['dreame.vacuum.r2427a'],
+  },
+  {
+    name: 'MOVA E50 Pro Ultra',
+    models: ['mova.vacuum.r6710a'],
   },
   {
     name: 'MOVA E30 Pro',
@@ -207,8 +218,12 @@ export interface MovaDiagnosticReport {
 }
 
 export function isMovaVacuumModel(model: unknown): model is string {
+  // The MOVA E30 Ultra reports a Dreame identifier.
   return typeof model === 'string'
-    && model.startsWith('mova.vacuum.');
+    && (
+      model.startsWith('mova.vacuum.')
+      || getKnownUntestedMovaModel(model) !== undefined
+    );
 }
 
 export function isTestedMovaModel(model: unknown): boolean {

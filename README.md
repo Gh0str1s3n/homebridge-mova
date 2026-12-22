@@ -14,7 +14,14 @@ a native Matter robotic vacuum cleaner.
 The plugin has been developed and tested with the **MOVA E40 Ultra** using the
 device models `mova.vacuum.r9504a` and `mova.vacuum.r5732a`.
 
-Other `mova.vacuum.*` models are detected but remain disabled by default until
+The **MOVA P10 Pro Ultra** (`mova.vacuum.r2491a`) is enabled as well. Its owners
+confirmed status, all controls, cleaning modes and room selection in
+[issue #7](https://github.com/Gh0str1s3n/homebridge-mova/issues/7); the plugin
+author does not own this model. If it ignores the cleaning mode chosen in Apple
+Home, turn off CleanGenius in the MOVAhome app, because CleanGenius selects the
+cleaning mode itself.
+
+Other MOVA models are detected but remain disabled by default until
 their commands have been confirmed with real hardware. See
 [Testing another MOVA model](#testing-another-mova-model) to help add one.
 
@@ -32,7 +39,6 @@ Being listed here does not enable a model or claim compatibility.
 | MOVA P50 Standard | `r9416`, `r94745`, `r94165` |
 | MOVA P50 Pro | `r9474` |
 | MOVA P10 Ultra | `r2462a` |
-| MOVA P10 Pro Ultra | `r2491a` |
 | MOVA P10 Pro Ultra Gen 2 | `r5730c` |
 | MOVA P20 Ultra | `r2432b` |
 | MOVA P60 | `r9427`, `r9427x`, `r5747`, `r5730` |
@@ -45,10 +51,12 @@ Being listed here does not enable a model or claim compatibility.
 | MOVA Z60 Pro | `r9473`, `r2561` |
 | MOVA Z60 Ultra Roller Complete | `r9540a`, `r9540h`, `r9540k`, `r9540n`, `r9540u` |
 | MOVA Z70 Pro | `r5766` |
-| MOVA Z70 Ultra Roller Complete | `r5765h` |
+| MOVA Z70 Ultra Roller Complete | `r5765h`, `r5766h`, `r5766q` |
 | MOVA S70 Roller | `r5769a`, `r5769f`, `r5769g`, `r5769h`, `r5769q`, `r5769t` |
 | MOVA S70 Ultra Roller | `r5770a`, `r5770g`, `r5770h`, `r5770t`, `r590qf` |
 | MOVA E20s Pro | `r2569c` |
+| MOVA E30 Ultra | `dreame.vacuum.r2427a` |
+| MOVA E50 Pro Ultra | `r6710a` |
 | MOVA E30 Pro | `r2533h` |
 | MOVA E30 Pro Ultra | `r95046` |
 
@@ -139,8 +147,9 @@ MOVAhome; a Dreame account or a social-login-only account may use a different
 authentication flow.
 
 Available cloud identifiers are `eu`, `us`, `sg`, `cn` and `ru`. These choices
-come from community implementations; **only EU/Germany has been tested with
-this plugin**. Other regions, country combinations and authentication flows
+come from community implementations; **the plugin author has only
+tested EU/Germany**. Owners reported working setups with the US cloud and the
+account countries `US` and `CA`. Other regions, country combinations and authentication flows
 remain experimental. Region selection alone does not verify a robot model.
 
 For a Canadian account, the proposed starting configuration for testing is
@@ -169,9 +178,9 @@ requests and map URL requests. The country and language are also applied to
 the login form and encrypted regional header. `auto` preserves the historical
 EU/DE combination (German request language, English regional-header language);
 other account combinations use English. An explicit `en`, `de` or `fr` uses
-that language in both places. The configuration form is in English; existing
-German operational log messages and fallback room labels are not translated
-by this setting.
+that language in both places. The settings page follows the Homebridge UI
+language (German or English); existing German operational log messages and
+fallback room labels are not translated.
 
 There is no automatic search across regions and no automatic retry of a failed
 login. An authenticated API request rejected with HTTP 401/403 may trigger one

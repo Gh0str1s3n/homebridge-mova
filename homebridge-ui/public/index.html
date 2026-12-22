@@ -58,54 +58,54 @@
 </style>
 
 <div class="mova-section">
-  <h4>MOVA-Verbindung</h4>
+  <h4 data-t="connection">MOVA-Verbindung</h4>
   <div class="mb-3">
-    <label class="form-label" for="mova-name">Plugin-Name</label>
+    <label class="form-label" for="mova-name" data-t="pluginName">Plugin-Name</label>
     <input class="form-control" id="mova-name" type="text">
   </div>
   <div class="mb-3">
-    <label class="form-label" for="mova-username">MOVA-E-Mail-Adresse</label>
+    <label class="form-label" for="mova-username" data-t="email">MOVA-E-Mail-Adresse</label>
     <input class="form-control" id="mova-username" type="email" autocomplete="username">
   </div>
   <div class="mb-3">
-    <label class="form-label" for="mova-password">MOVA-Passwort</label>
+    <label class="form-label" for="mova-password" data-t="password">MOVA-Passwort</label>
     <input class="form-control" id="mova-password" type="password" autocomplete="current-password">
   </div>
   <details class="mb-3">
-    <summary>Region und weitere Modelle</summary>
+    <summary data-t="regionAndModels">Region und weitere Modelle</summary>
   <div class="mb-3">
-    <label class="form-label" for="mova-region">Cloud-Region des MOVA-Kontos</label>
+    <label class="form-label" for="mova-region" data-t="region">Cloud-Region des MOVA-Kontos</label>
     <select class="form-select" id="mova-region">
-      <option value="eu">Europa</option>
-      <option value="us">USA und Kanada (experimentell)</option>
-      <option value="sg">Singapur (experimentell)</option>
-      <option value="cn">China (experimentell)</option>
-      <option value="ru">Russland (experimentell)</option>
+      <option value="eu" data-t="europe">Europa</option>
+      <option value="us" data-t="northAmerica">USA und Kanada (experimentell)</option>
+      <option value="sg" data-t="singapore">Singapur (experimentell)</option>
+      <option value="cn" data-t="china">China (experimentell)</option>
+      <option value="ru" data-t="russia">Russland (experimentell)</option>
     </select>
   </div>
   <div class="mb-3">
-    <label class="form-label" for="mova-country">Land des MOVA-Kontos</label>
+    <label class="form-label" for="mova-country" data-t="country">Land des MOVA-Kontos</label>
     <input class="form-control" id="mova-country" type="text" maxlength="2" placeholder="DE">
   </div>
   <div class="mb-3">
-    <label class="form-label" for="mova-language">Sprache der Cloud-Anfragen</label>
+    <label class="form-label" for="mova-language" data-t="cloudLanguage">Sprache der Cloud-Anfragen</label>
     <select class="form-select" id="mova-language">
-      <option value="auto">Automatisch</option>
-      <option value="en">Englisch</option>
-      <option value="de">Deutsch</option>
-      <option value="fr">Französisch</option>
+      <option value="auto" data-t="automatic">Automatisch</option>
+      <option value="en" data-t="english">Englisch</option>
+      <option value="de" data-t="german">Deutsch</option>
+      <option value="fr" data-t="french">Französisch</option>
     </select>
   </div>
   <div class="mb-3">
-    <label class="form-label" for="mova-experimental">Noch nicht getestete MOVA-Modelle</label>
+    <label class="form-label" for="mova-experimental" data-t="untestedModels">Noch nicht getestete MOVA-Modelle</label>
     <select class="form-select" id="mova-experimental">
-      <option value="off">Aus (empfohlen)</option>
-      <option value="diagnostic">Nur sichere Diagnose</option>
-      <option value="enabled">Voller Zugriff auf eigenes Risiko</option>
+      <option value="off" data-t="off">Aus (empfohlen)</option>
+      <option value="diagnostic" data-t="diagnostic">Nur sichere Diagnose</option>
+      <option value="enabled" data-t="fullAccess">Voller Zugriff auf eigenes Risiko</option>
     </select>
   </div>
   </details>
-  <button class="btn btn-primary" id="discover-rooms" type="button">
+  <button class="btn btn-primary" id="discover-rooms" type="button" data-t="loadRooms">
     Räume aus der MOVA-App laden
   </button>
   <div class="mova-muted mt-2" id="room-status"></div>
@@ -116,15 +116,15 @@
 <div class="mova-section">
   <div class="mova-card-header mb-2">
     <div>
-      <h4 class="mb-1">Reinigungspresets <span class="badge text-bg-warning">Alpha</span></h4>
-      <div class="mova-muted">
+      <h4 class="mb-1"><span data-t="presets">Reinigungspresets</span> <span class="badge text-bg-warning">Alpha</span></h4>
+      <div class="mova-muted" data-t="presetsHint">
         Jedes Preset erscheint als eigener Taster in Apple Home. Die Räume werden von oben nach unten gereinigt.
       </div>
     </div>
-    <button class="btn btn-success" id="add-preset" type="button">Preset hinzufügen</button>
+    <button class="btn btn-success" id="add-preset" type="button" data-t="addPreset">Preset hinzufügen</button>
   </div>
 
-  <div class="alert alert-warning">
+  <div class="alert alert-warning" data-t="hapHint">
     Die Preset-Taster werden über HAP veröffentlicht. Aktiviere HAP für die MOVA-Child-Bridge und kopple ihren HomeKit-Code zusätzlich zum Matter-Saugroboter.
   </div>
 
@@ -133,6 +133,148 @@
 
 <script>
   (() => {
+    // The page follows the language of the Homebridge UI: German or English.
+    const texts = {
+      de: {
+        connection: 'MOVA-Verbindung',
+        pluginName: 'Plugin-Name',
+        email: 'MOVA-E-Mail-Adresse',
+        password: 'MOVA-Passwort',
+        regionAndModels: 'Region und weitere Modelle',
+        region: 'Cloud-Region des MOVA-Kontos',
+        europe: 'Europa',
+        northAmerica: 'USA und Kanada (experimentell)',
+        singapore: 'Singapur (experimentell)',
+        china: 'China (experimentell)',
+        russia: 'Russland (experimentell)',
+        country: 'Land des MOVA-Kontos',
+        cloudLanguage: 'Sprache der Cloud-Anfragen',
+        automatic: 'Automatisch',
+        english: 'Englisch',
+        german: 'Deutsch',
+        french: 'Französisch',
+        untestedModels: 'Noch nicht getestete MOVA-Modelle',
+        off: 'Aus (empfohlen)',
+        diagnostic: 'Nur sichere Diagnose',
+        fullAccess: 'Voller Zugriff auf eigenes Risiko',
+        loadRooms: 'Räume aus der MOVA-App laden',
+        presets: 'Reinigungspresets',
+        presetsHint: 'Jedes Preset erscheint als eigener Taster in Apple Home. Die Räume werden von oben nach unten gereinigt.',
+        addPreset: 'Preset hinzufügen',
+        hapHint: 'Die Preset-Taster werden über HAP veröffentlicht. Aktiviere HAP für die MOVA-Child-Bridge und kopple ihren HomeKit-Code zusätzlich zum Matter-Saugroboter.',
+        moveUp: 'Nach oben',
+        moveDown: 'Nach unten',
+        remove: 'Entfernen',
+        passes: 'Durchgänge',
+        suction: 'Saugkraft',
+        water: 'Wassermenge',
+        deletePreset: 'Preset löschen',
+        homeName: 'Name in Apple Home',
+        cleaningType: 'Reinigungsart',
+        modeAutomatic: 'Individuelle MOVA-Raumeinstellungen',
+        modeVacuum: 'Saugen',
+        modeMop: 'Wischen',
+        modeBoth: 'Saugen und Wischen',
+        modeSequence: 'Wischen nach dem Saugen',
+        allRoomsAdded: 'Alle Räume hinzugefügt',
+        addRoom: 'Raum hinzufügen',
+        noPresets: 'Noch keine Presets angelegt.',
+        quiet: 'Leise',
+        standard: 'Standard',
+        strong: 'Stark',
+        turbo: 'Turbo',
+        low: 'Niedrig',
+        medium: 'Mittel',
+        high: 'Hoch',
+        modeHint: '„Individuell“ übernimmt die in der MOVA-App gespeicherte Reinigungsart jedes Raums. Die hier gewählten Stufen und die Reihenfolge werden direkt gesendet.',
+        loading: 'MOVA-Räume werden geladen …',
+        loadedFrom: '{count} Räume von {device} geladen: {rooms}.',
+        loaded: '{count} MOVA-Räume wurden geladen.',
+        loadFirst: 'Bitte zuerst die Räume aus der MOVA-App laden.',
+        savedRooms: '{count} gespeicherte Räume verfügbar.',
+        noRooms: 'Noch keine Räume geladen.',
+      },
+      en: {
+        connection: 'MOVA connection',
+        pluginName: 'Plugin name',
+        email: 'MOVA email address',
+        password: 'MOVA password',
+        regionAndModels: 'Region and other models',
+        region: 'Cloud region of the MOVA account',
+        europe: 'Europe',
+        northAmerica: 'USA and Canada (experimental)',
+        singapore: 'Singapore (experimental)',
+        china: 'China (experimental)',
+        russia: 'Russia (experimental)',
+        country: 'Country of the MOVA account',
+        cloudLanguage: 'Language of cloud requests',
+        automatic: 'Automatic',
+        english: 'English',
+        german: 'German',
+        french: 'French',
+        untestedModels: 'Untested MOVA models',
+        off: 'Off (recommended)',
+        diagnostic: 'Safe diagnostics only',
+        fullAccess: 'Full access at your own risk',
+        loadRooms: 'Load rooms from the MOVA app',
+        presets: 'Cleaning presets',
+        presetsHint: 'Each preset appears as its own button in Apple Home. Rooms are cleaned from top to bottom.',
+        addPreset: 'Add preset',
+        hapHint: 'Preset buttons are published over HAP. Enable HAP for the MOVA child bridge and pair its HomeKit code in addition to the Matter vacuum.',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
+        remove: 'Remove',
+        passes: 'Passes',
+        suction: 'Suction',
+        water: 'Water volume',
+        deletePreset: 'Delete preset',
+        homeName: 'Name in Apple Home',
+        cleaningType: 'Cleaning type',
+        modeAutomatic: 'Individual MOVA room settings',
+        modeVacuum: 'Vacuum',
+        modeMop: 'Mop',
+        modeBoth: 'Vacuum and mop',
+        modeSequence: 'Mop after vacuuming',
+        allRoomsAdded: 'All rooms added',
+        addRoom: 'Add room',
+        noPresets: 'No presets yet.',
+        quiet: 'Quiet',
+        standard: 'Standard',
+        strong: 'Strong',
+        turbo: 'Turbo',
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+        modeHint: '“Individual” uses the cleaning type saved for each room in the MOVA app. The levels and order selected here are sent directly.',
+        loading: 'Loading MOVA rooms …',
+        loadedFrom: '{count} rooms loaded from {device}: {rooms}.',
+        loaded: '{count} MOVA rooms loaded.',
+        loadFirst: 'Please load the rooms from the MOVA app first.',
+        savedRooms: '{count} saved rooms available.',
+        noRooms: 'No rooms loaded yet.',
+      },
+    };
+
+    let uiLanguage = 'en';
+
+    const t = (key, values = {}) => texts[uiLanguage][key].replace(
+      /\{(\w+)\}/g,
+      (match, name) => String(values[name] ?? match),
+    );
+
+    const applyLanguage = async () => {
+      try {
+        const language = await homebridge.i18nCurrentLang();
+        uiLanguage = String(language).toLowerCase().startsWith('de') ? 'de' : 'en';
+      } catch {
+        uiLanguage = 'en';
+      }
+
+      for (const element of document.querySelectorAll('[data-t]')) {
+        element.textContent = t(element.dataset.t);
+      }
+    };
+
     const state = {
       config: null,
       roomCatalog: [],
@@ -191,28 +333,28 @@
             <strong>${escapeHtml(room.roomName)}</strong>
           </div>
           <div class="mova-actions">
-            <button class="btn btn-sm btn-outline-secondary move-room-up" type="button" ${roomIndex === 0 ? 'disabled' : ''} title="Nach oben">↑</button>
-            <button class="btn btn-sm btn-outline-secondary move-room-down" type="button" ${roomIndex === preset.rooms.length - 1 ? 'disabled' : ''} title="Nach unten">↓</button>
-            <button class="btn btn-sm btn-outline-danger remove-room" type="button">Entfernen</button>
+            <button class="btn btn-sm btn-outline-secondary move-room-up" type="button" ${roomIndex === 0 ? 'disabled' : ''} title="${t('moveUp')}">↑</button>
+            <button class="btn btn-sm btn-outline-secondary move-room-down" type="button" ${roomIndex === preset.rooms.length - 1 ? 'disabled' : ''} title="${t('moveDown')}">↓</button>
+            <button class="btn btn-sm btn-outline-danger remove-room" type="button">${t('remove')}</button>
           </div>
         </div>
         <div class="mova-room-grid">
           <label>
-            <span class="form-label">Durchgänge</span>
+            <span class="form-label">${t('passes')}</span>
             <select class="form-select room-setting" data-setting="cleaningTimes">
               ${[1, 2, 3].map(value => `<option value="${value}" ${room.cleaningTimes === value ? 'selected' : ''}>${value}×</option>`).join('')}
             </select>
           </label>
           <label>
-            <span class="form-label">Saugkraft</span>
+            <span class="form-label">${t('suction')}</span>
             <select class="form-select room-setting" data-setting="suctionLevel">
-              ${['Leise', 'Standard', 'Stark', 'Turbo'].map((label, value) => `<option value="${value}" ${room.suctionLevel === value ? 'selected' : ''}>${label}</option>`).join('')}
+              ${[t('quiet'), t('standard'), t('strong'), t('turbo')].map((label, value) => `<option value="${value}" ${room.suctionLevel === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>
           <label>
-            <span class="form-label">Wassermenge</span>
+            <span class="form-label">${t('water')}</span>
             <select class="form-select room-setting" data-setting="waterVolume">
-              ${['Niedrig', 'Mittel', 'Hoch'].map((label, value) => `<option value="${value}" ${room.waterVolume === value ? 'selected' : ''}>${label}</option>`).join('')}
+              ${[t('low'), t('medium'), t('high')].map((label, value) => `<option value="${value}" ${room.waterVolume === value ? 'selected' : ''}>${label}</option>`).join('')}
             </select>
           </label>
         </div>
@@ -227,26 +369,26 @@
         <div class="mova-card" data-preset-index="${presetIndex}">
           <div class="mova-card-header">
             <strong>Preset ${presetIndex + 1}</strong>
-            <button class="btn btn-sm btn-outline-danger remove-preset" type="button">Preset löschen</button>
+            <button class="btn btn-sm btn-outline-danger remove-preset" type="button">${t('deletePreset')}</button>
           </div>
           <div class="row g-3 mt-1">
             <div class="col-md-6">
-              <label class="form-label">Name in Apple Home</label>
+              <label class="form-label">${t('homeName')}</label>
               <input class="form-control preset-name" type="text" value="${escapeHtml(preset.name)}">
             </div>
             <div class="col-md-6">
-              <label class="form-label">Reinigungsart</label>
+              <label class="form-label">${t('cleaningType')}</label>
               <select class="form-select preset-mode">
-                <option value="automatic" ${preset.mode === 'automatic' ? 'selected' : ''}>Individuelle MOVA-Raumeinstellungen</option>
-                <option value="0" ${preset.mode === 0 ? 'selected' : ''}>Saugen</option>
-                <option value="1" ${preset.mode === 1 ? 'selected' : ''}>Wischen</option>
-                <option value="2" ${preset.mode === 2 ? 'selected' : ''}>Saugen und Wischen</option>
-                <option value="3" ${preset.mode === 3 ? 'selected' : ''}>Wischen nach dem Saugen</option>
+                <option value="automatic" ${preset.mode === 'automatic' ? 'selected' : ''}>${t('modeAutomatic')}</option>
+                <option value="0" ${preset.mode === 0 ? 'selected' : ''}>${t('modeVacuum')}</option>
+                <option value="1" ${preset.mode === 1 ? 'selected' : ''}>${t('modeMop')}</option>
+                <option value="2" ${preset.mode === 2 ? 'selected' : ''}>${t('modeBoth')}</option>
+                <option value="3" ${preset.mode === 3 ? 'selected' : ''}>${t('modeSequence')}</option>
               </select>
             </div>
           </div>
           <div class="mova-muted mt-2">
-            „Individuell“ übernimmt die in der MOVA-App gespeicherte Reinigungsart jedes Raums. Die hier gewählten Stufen und die Reihenfolge werden direkt gesendet.
+            ${t('modeHint')}
           </div>
           <div class="preset-rooms">
             ${preset.rooms.map((room, roomIndex) => renderRoom(preset, presetIndex, room, roomIndex)).join('')}
@@ -255,9 +397,9 @@
             <select class="form-select room-to-add" ${unusedRooms.length === 0 ? 'disabled' : ''}>
               ${unusedRooms.length > 0
                 ? unusedRooms.map(room => `<option value="${room.id}">${escapeHtml(room.name)}</option>`).join('')
-                : '<option>Alle Räume hinzugefügt</option>'}
+                : `<option>${t('allRoomsAdded')}</option>`}
             </select>
-            <button class="btn btn-outline-primary add-room" type="button" ${unusedRooms.length === 0 ? 'disabled' : ''}>Raum hinzufügen</button>
+            <button class="btn btn-outline-primary add-room" type="button" ${unusedRooms.length === 0 ? 'disabled' : ''}>${t('addRoom')}</button>
           </div>
         </div>
       `;
@@ -266,7 +408,7 @@
     const renderPresets = () => {
       elements.presetList.innerHTML = state.presets.length > 0
         ? state.presets.map(renderPreset).join('')
-        : '<div class="mova-empty mova-muted">Noch keine Presets angelegt.</div>';
+        : `<div class="mova-empty mova-muted">${t('noPresets')}</div>`;
     };
 
     const findPresetIndex = target => Number(
@@ -287,7 +429,7 @@
 
     elements.discover.addEventListener('click', async () => {
       elements.discover.disabled = true;
-      elements.roomStatus.textContent = 'MOVA-Räume werden geladen …';
+      elements.roomStatus.textContent = t('loading');
 
       try {
         const result = await homebridge.request('/discover-rooms', {
@@ -296,16 +438,21 @@
           region: elements.region.value,
           country: elements.country.value.trim(),
           language: elements.language.value,
+          uiLanguage,
         });
 
         state.roomCatalog = Array.isArray(result.rooms)
           ? result.rooms
           : [];
-        elements.roomStatus.textContent = `${state.roomCatalog.length} Räume von ${result.device.name} geladen: ${state.roomCatalog.map(room => room.name).join(', ')}.`;
+        elements.roomStatus.textContent = t('loadedFrom', {
+          count: state.roomCatalog.length,
+          device: result.device.name,
+          rooms: state.roomCatalog.map(room => room.name).join(', '),
+        });
         await updateConfig();
         renderPresets();
         homebridge.toast.success(
-          `${state.roomCatalog.length} MOVA-Räume wurden geladen.`,
+          t('loaded', { count: state.roomCatalog.length }),
           'MOVA',
         );
       } catch (error) {
@@ -322,7 +469,7 @@
     elements.addPreset.addEventListener('click', async () => {
       if (state.roomCatalog.length === 0) {
         homebridge.toast.error(
-          'Bitte zuerst die Räume aus der MOVA-App laden.',
+          t('loadFirst'),
           'MOVA',
         );
         return;
@@ -415,6 +562,7 @@
     });
 
     homebridge.addEventListener('ready', async () => {
+      await applyLanguage();
       const pluginConfigs = await homebridge.getPluginConfig();
       state.config = pluginConfigs[0] || {
         platform: 'MovaVacuum',
@@ -435,8 +583,8 @@
       elements.language.value = state.config.language || 'auto';
       elements.experimental.value = state.config.experimentalModelSupport || 'off';
       elements.roomStatus.textContent = state.roomCatalog.length > 0
-        ? `${state.roomCatalog.length} gespeicherte Räume verfügbar.`
-        : 'Noch keine Räume geladen.';
+        ? t('savedRooms', { count: state.roomCatalog.length })
+        : t('noRooms');
 
       renderPresets();
       await updateConfig();
