@@ -14,7 +14,14 @@ import {
 test('unterscheidet getestete, unbekannte und fremde Gerätemodelle', () => {
   assert.equal(isTestedMovaModel('mova.vacuum.r9504a'), true);
   assert.equal(isTestedMovaModel('mova.vacuum.r5732a'), true);
-  assert.equal(isTestedMovaModel('mova.vacuum.r2491a'), true);
+  for (const model of [
+    'mova.vacuum.r2491a', 'mova.vacuum.r9540h',
+    'dreame.vacuum.r2427a', 'mova.vacuum.r6710a',
+  ]) {
+    assert.equal(isTestedMovaModel(model), true);
+    assert.equal(isMovaVacuumModel(model), true);
+    assert.equal(getKnownUntestedMovaModel(model), undefined);
+  }
   assert.equal(isTestedMovaModel('mova.vacuum.unknown'), false);
   assert.equal(isMovaVacuumModel('mova.vacuum.unknown'), true);
   assert.equal(isMovaVacuumModel('mova.washer.unknown'), false);
@@ -38,8 +45,6 @@ test('ordnet bekannte Community-Kandidaten zu, ohne sie freizuschalten', () => {
   assert.equal(isTestedMovaModel('mova.vacuum.r5730c'), false);
 
   for (const [model, name] of [
-    ['dreame.vacuum.r2427a', 'MOVA E30 Ultra'],
-    ['mova.vacuum.r6710a', 'MOVA E50 Pro Ultra'],
     ['mova.vacuum.r5766h', 'MOVA Z70 Ultra Roller Complete'],
     ['mova.vacuum.r5766q', 'MOVA Z70 Ultra Roller Complete'],
   ]) {

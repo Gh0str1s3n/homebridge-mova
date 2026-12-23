@@ -5,6 +5,7 @@ export const MOVA_REGIONS = ['eu', 'us', 'sg', 'cn', 'ru'] as const;
 export type MovaRegion = typeof MOVA_REGIONS[number];
 
 export const MOVA_LANGUAGES = ['auto', 'en', 'de', 'fr'] as const;
+export type MovaLanguage = Exclude<typeof MOVA_LANGUAGES[number], 'auto'>;
 
 export interface MovaRegionOptions {
   region?: unknown;
@@ -15,7 +16,7 @@ export interface MovaRegionOptions {
 export interface MovaRegionSettings {
   readonly region: MovaRegion;
   readonly country: string;
-  readonly language: string;
+  readonly language: MovaLanguage;
   readonly rlcLanguage: string;
   readonly domain: string;
 }
@@ -63,7 +64,7 @@ export function resolveMovaRegion(
   const legacyDefaults = region === 'eu' && country === 'DE';
   const language = configuredLanguage === 'auto'
     ? (legacyDefaults ? 'de' : 'en')
-    : configuredLanguage;
+    : configuredLanguage as MovaLanguage;
 
   return Object.freeze({
     region: region as MovaRegion,

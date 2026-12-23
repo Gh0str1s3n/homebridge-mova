@@ -57,7 +57,7 @@
         "description": "Two-letter country code selected in your MOVAhome account (e.g. CA, US, DE, FR). Required for non-EU cloud regions. If left blank in EU, DE is retained for existing installations. Do not change the country of your account in the MOVAhome app just to test this plugin."
       },
       "language": {
-        "title": "MOVA cloud request language",
+        "title": "Language of cloud requests and room names",
         "type": "string",
         "default": "auto",
         "enum": [
@@ -72,7 +72,7 @@
           "German",
           "French"
         ],
-        "description": "Language metadata sent to MOVA, not the Homebridge UI language. Automatic preserves the existing German requests / English regional header for EU/DE; other region/country combinations use English. For Canadian account testing, start with English."
+        "description": "Language of standard room names in Apple Home and of the requests sent to MOVA, not the Homebridge UI language. Automatic preserves the existing German requests / English regional header for EU/DE; other region/country combinations use English. For Canadian account testing, start with English."
       },
       "experimentalModelSupport": {
         "title": "Unknown MOVA model support",

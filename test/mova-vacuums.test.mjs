@@ -9,7 +9,7 @@ import { MovaCloud } from '../dist/mova-cloud.js';
 import { selectMovaVacuums } from '../dist/mova-vacuums.js';
 
 const TESTED = 'mova.vacuum.r9504a';
-const CANDIDATE = 'mova.vacuum.r9540h';
+const CANDIDATE = 'mova.vacuum.r9540u';
 const room = (id, name) => ({ id, name, mapId: 1 });
 
 test('wählt alle freigegebenen Saugroboter und behält die bisherige Reihenfolge', () => {

@@ -1,5 +1,7 @@
 import { inflateSync } from 'node:zlib';
 
+import type { MovaLanguage } from './mova-region.js';
+
 export interface MovaRoom {
   id: number;
   name: string;
@@ -17,22 +19,40 @@ export interface MovaRoomCleaningSettings {
   cleaningMode?: number;
 }
 
-const ROOM_TYPE_NAMES: Readonly<Record<number, string>> = {
-  1: 'Wohnzimmer',
-  2: 'Schlafzimmer',
-  3: 'Arbeitszimmer',
-  4: 'Küche',
-  5: 'Esszimmer',
-  6: 'Badezimmer',
-  7: 'Balkon',
-  8: 'Flur',
-  9: 'Hauswirtschaftsraum',
-  10: 'Ankleidezimmer',
-  11: 'Besprechungsraum',
-  12: 'Büro',
-  13: 'Fitnessbereich',
-  14: 'Freizeitbereich',
-  15: 'Schlafzimmer',
+interface RoomNames {
+  // Room types of the MOVA app, starting with type 1.
+  types: readonly string[];
+  unnamed: string;
+}
+
+const ROOM_NAMES: Readonly<Record<MovaLanguage, RoomNames>> = {
+  de: {
+    types: [
+      'Wohnzimmer', 'Schlafzimmer', 'Arbeitszimmer', 'Küche', 'Esszimmer',
+      'Badezimmer', 'Balkon', 'Flur', 'Hauswirtschaftsraum',
+      'Ankleidezimmer', 'Besprechungsraum', 'Büro', 'Fitnessbereich',
+      'Freizeitbereich', 'Schlafzimmer',
+    ],
+    unnamed: 'Raum',
+  },
+  en: {
+    types: [
+      'Living Room', 'Bedroom', 'Study', 'Kitchen', 'Dining Room',
+      'Bathroom', 'Balcony', 'Corridor', 'Utility Room',
+      'Walk-in Closet', 'Meeting Room', 'Office', 'Fitness Area',
+      'Recreation Area', 'Bedroom',
+    ],
+    unnamed: 'Room',
+  },
+  fr: {
+    types: [
+      'Salon', 'Chambre', 'Bureau', 'Cuisine', 'Salle à manger',
+      'Salle de bain', 'Balcon', 'Couloir', 'Buanderie',
+      'Dressing', 'Salle de réunion', 'Espace de travail', 'Espace fitness',
+      'Espace de loisirs', 'Chambre',
+    ],
+    unnamed: 'Pièce',
+  },
 };
 
 interface SegmentInformation {
@@ -44,6 +64,7 @@ interface SegmentInformation {
 interface ExpandedMapData {
   seg_inf?: Record<string, SegmentInformation>;
   cleanset?: unknown;
+  delsr?: unknown;
 }
 
 type MovaCleanset = Readonly<Record<string, unknown>>;
@@ -65,16 +86,17 @@ function getRoomName(
   type: number | null,
   index: number | null,
   customName: string,
+  language: MovaLanguage,
 ): string {
   if (type === 0 && customName) {
     return customName;
   }
 
   const predefinedName =
-    type === null ? undefined : ROOM_TYPE_NAMES[type];
+    type === null ? undefined : ROOM_NAMES[language].types[type - 1];
 
   if (!predefinedName) {
-    return `Raum ${roomId}`;
+    return `${ROOM_NAMES[language].unnamed} ${roomId}`;
   }
 
   return index !== null && index > 0
@@ -156,6 +178,7 @@ function decodeRoomCleaningSettings(
 
 export function decodeMovaRooms(
   encodedMap: string,
+  language: MovaLanguage = 'de',
 ): MovaRoom[] {
   if (!encodedMap || encodedMap.includes(',')) {
     throw new Error(
@@ -208,11 +231,15 @@ export function decodeMovaRooms(
 
   const roomIds = new Set<number>();
   const cleanset = decodeCleanset(expandedData.cleanset);
+  // Rooms that are hidden in the MOVA app.
+  const hiddenRoomIds = new Set(
+    Array.isArray(expandedData.delsr) ? expandedData.delsr.map(Number) : [],
+  );
 
   for (let offset = 27; offset < metadataOffset; offset += 1) {
     const roomId = map[offset] & 0x3f;
 
-    if (roomId > 0 && roomId < 62) {
+    if (roomId > 0 && roomId < 62 && !hiddenRoomIds.has(roomId)) {
       roomIds.add(roomId);
     }
   }
@@ -241,6 +268,7 @@ export function decodeMovaRooms(
           type,
           index,
           customName,
+          language,
         ),
         mapId,
         type,

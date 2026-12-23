@@ -17,9 +17,18 @@ device models `mova.vacuum.r9504a` and `mova.vacuum.r5732a`.
 The **MOVA P10 Pro Ultra** (`mova.vacuum.r2491a`) is enabled as well. Its owners
 confirmed status, all controls, cleaning modes and room selection in
 [issue #7](https://github.com/Gh0str1s3n/homebridge-mova/issues/7); the plugin
-author does not own this model. If it ignores the cleaning mode chosen in Apple
-Home, turn off CleanGenius in the MOVAhome app, because CleanGenius selects the
-cleaning mode itself.
+author does not own this model.
+
+These models are enabled as well, because their owners confirmed them:
+
+- **MOVA Z60 Ultra Roller Complete** (`mova.vacuum.r9540h`) in
+  [issue #12](https://github.com/Gh0str1s3n/homebridge-mova/issues/12)
+- **MOVA E30 Ultra** (`dreame.vacuum.r2427a`) and **MOVA E50 Pro Ultra**
+  (`mova.vacuum.r6710a`) in
+  [issue #4](https://github.com/Gh0str1s3n/homebridge-mova/issues/4)
+
+If a vacuum ignores the cleaning mode chosen in Apple Home, turn off CleanGenius
+in the MOVAhome app, because CleanGenius selects the cleaning mode itself.
 
 Other MOVA models are detected but remain disabled by default until
 their commands have been confirmed with real hardware. See
@@ -49,14 +58,12 @@ Being listed here does not enable a model or claim compatibility.
 | MOVA V60 MOBIUS | `r2599` |
 | MOVA Z50 Ultra | `r2430a`, `r2430u` |
 | MOVA Z60 Pro | `r9473`, `r2561` |
-| MOVA Z60 Ultra Roller Complete | `r9540a`, `r9540h`, `r9540k`, `r9540n`, `r9540u` |
+| MOVA Z60 Ultra Roller Complete | `r9540a`, `r9540k`, `r9540n`, `r9540u` |
 | MOVA Z70 Pro | `r5766` |
 | MOVA Z70 Ultra Roller Complete | `r5765h`, `r5766h`, `r5766q` |
 | MOVA S70 Roller | `r5769a`, `r5769f`, `r5769g`, `r5769h`, `r5769q`, `r5769t` |
 | MOVA S70 Ultra Roller | `r5770a`, `r5770g`, `r5770h`, `r5770t`, `r590qf` |
 | MOVA E20s Pro | `r2569c` |
-| MOVA E30 Ultra | `dreame.vacuum.r2427a` |
-| MOVA E50 Pro Ultra | `r6710a` |
 | MOVA E30 Pro | `r2533h` |
 | MOVA E30 Pro Ultra | `r95046` |
 
@@ -106,8 +113,10 @@ Use the Homebridge plugin settings and enter:
 - **MOVA cloud region:** the cloud used by the account; defaults to `eu`
 - **MOVA account country:** the two-letter country code used in MOVAhome;
   required for non-EU regions, defaults to `DE` only when omitted in EU
-- **MOVA cloud request language:** `auto`, `en`, `de` or `fr`; this controls
-  request metadata, not the Homebridge UI or Apple Home language
+- **Language of cloud requests and room names:** `auto`, `en`, `de` or `fr`.
+  Rooms with a standard name from the MOVA app appear in this language in Apple
+  Home. Names you typed yourself stay as they are. `auto` means German for
+  EU/Germany and English otherwise
 - **Unknown MOVA model support:** leave disabled for tested devices; use the
   read-only diagnostic mode when helping to add a new model
 
@@ -192,8 +201,8 @@ the login form and encrypted regional header. `auto` preserves the historical
 EU/DE combination (German request language, English regional-header language);
 other account combinations use English. An explicit `en`, `de` or `fr` uses
 that language in both places. The settings page follows the Homebridge UI
-language (German or English); existing German operational log messages and
-fallback room labels are not translated.
+language (German or English); German operational log messages are not
+translated.
 
 There is no automatic search across regions and no automatic retry of a failed
 login. An authenticated API request rejected with HTTP 401/403 may trigger one
@@ -234,7 +243,8 @@ that the model be added to the tested list.
 ## Room selection
 
 When a saved MOVA map is available, its rooms are exposed through Matter's
-Service Area feature. Select one or more rooms in Apple Home before starting
+Service Area feature. Rooms hidden in the MOVA app are left out. Room changes in
+the MOVA app appear after a restart of the child bridge. Select one or more rooms in Apple Home before starting
 the vacuum. Starting without a room selection performs a complete cleaning.
 
 Apple Home displays **Vacuum**, **Mop**, and **Vacuum and Mop**. The selected

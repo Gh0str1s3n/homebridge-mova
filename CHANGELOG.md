@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.0-beta.3 - 2026-12-24
+
+### Added
+
+- **MOVA Z60 Ultra Roller Complete** (`mova.vacuum.r9540h`), **MOVA E30 Ultra**
+  (`dreame.vacuum.r2427a`) and **MOVA E50 Pro Ultra** (`mova.vacuum.r6710a`)
+  work without experimental model support. Confirmed by @catalinbulichi-dev in
+  issue #12 and @DomeyS in issue #4
+- **Room names in English and French:** standard room names follow the language
+  setting of the plugin instead of always being German. Requested in issue #13
+
+### Fixed
+
+- Rooms hidden in the MOVA app no longer appear in Apple Home. Reported in
+  issue #13, with the solution by @DomeyS in issue #4
+
+### Upgrade notes
+
+- With the language set to automatic, standard room names change from German to
+  English for accounts outside Germany. Select German to keep them
+
 ## 1.4.0-beta.2 - 2026-12-23
 
 ### Fixed

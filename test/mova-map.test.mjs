@@ -27,6 +27,40 @@ function createEncodedMap(metadata) {
   return deflateSync(expanded).toString('base64');
 }
 
+test('Standardnamen folgen der Sprache, eigene Namen bleiben', () => {
+  const map = createEncodedMap({
+    seg_inf: {
+      1: { type: 4, index: 0 },
+      2: { type: 2, index: 1 },
+      3: { type: 0, name: Buffer.from('Kinderzimmer').toString('base64') },
+    },
+  });
+  const names = language => decodeMovaRooms(map, language).map(room => room.name);
+  assert.deepEqual(names(undefined), ['Küche', 'Schlafzimmer 2', 'Kinderzimmer']);
+  assert.deepEqual(names('en'), ['Kitchen', 'Bedroom 2', 'Kinderzimmer']);
+  assert.deepEqual(names('fr'), ['Cuisine', 'Chambre 2', 'Kinderzimmer']);
+  const unnamed = createEncodedMap({});
+  assert.equal(decodeMovaRooms(unnamed, 'de')[0].name, 'Raum 1');
+  assert.equal(decodeMovaRooms(unnamed, 'en')[0].name, 'Room 1');
+  assert.equal(decodeMovaRooms(unnamed, 'fr')[0].name, 'Pièce 1');
+
+  const allTypes = language => Array.from({ length: 15 }, (_, index) => decodeMovaRooms(
+    createEncodedMap({ seg_inf: { 1: { type: index + 1, index: 0 } } }), language,
+  )[0].name);
+  for (const language of ['de', 'en', 'fr']) {
+    assert.equal(allTypes(language).some(name => / 1$/.test(name)), false);
+  }
+});
+
+test('in der MOVA-App ausgeblendete Räume werden weggelassen', () => {
+  const ids = delsr => decodeMovaRooms(createEncodedMap({ delsr })).map(room => room.id);
+  assert.deepEqual(ids([2]), [1, 3]);
+  assert.deepEqual(ids(['1', 3]), [2]);
+  for (const nothingHidden of [undefined, null, [], 'x']) {
+    assert.deepEqual(ids(nothingHidden), [1, 2, 3]);
+  }
+});
+
 test('gleichnamige Räume werden nummeriert', () => {
   const name = Buffer.from('Bathroom').toString('base64');
   const rooms = decodeMovaRooms(createEncodedMap({

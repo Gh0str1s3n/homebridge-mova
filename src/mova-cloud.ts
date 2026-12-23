@@ -695,7 +695,10 @@ export class MovaCloud {
       );
     }
 
-    const rooms = decodeMovaRooms(encodedMap);
+    const rooms = decodeMovaRooms(
+      encodedMap,
+      this.regionSettings.language,
+    );
 
     if (rooms.length === 0) {
       throw new Error(
@@ -796,7 +799,10 @@ export class MovaCloud {
     let currentRooms: MovaRoom[];
 
     try {
-      currentRooms = decodeMovaRooms(encodedMap);
+      currentRooms = decodeMovaRooms(
+        encodedMap,
+        this.regionSettings.language,
+      );
     } catch {
       throw new Error(
         'Die aktive MOVA-Karte konnte nicht ausgewertet werden.',
