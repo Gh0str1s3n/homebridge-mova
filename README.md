@@ -344,6 +344,12 @@ The unverified model candidate catalogue is based on community research from
 inferred from that list; every model still requires safe testing with this
 plugin before it can join the supported-device list.
 
+## Support
+
+This plugin is free and developed in my spare time. If it is useful to you, you
+can [buy me a coffee on Ko-fi](https://ko-fi.com/gh0str1s3n). This is entirely
+voluntary: all features and support stay the same for everyone.
+
 ## License
 
 [MIT](LICENSE)
