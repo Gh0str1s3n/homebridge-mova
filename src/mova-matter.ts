@@ -940,14 +940,16 @@ export async function registerMovaMatterVacuum(
 
           await execute(
             `Reinigungsmodus auf ${modeLabel} setzen`,
-            () => roomSettings.runInOrder(
-              () => configureCleaningMode(newMode),
-            ),
-          );
+            () => roomSettings.runInOrder(async () => {
+              await configureCleaningMode(newMode);
 
-          selectedCleaningMode = newMode;
-          modeWriteProtectedUntil =
-            Date.now() + MODE_WRITE_PROTECTION_MS;
+              // Must be set before the next command runs: a start that is
+              // already waiting would use the previous mode otherwise.
+              selectedCleaningMode = newMode;
+              modeWriteProtectedUntil =
+                Date.now() + MODE_WRITE_PROTECTION_MS;
+            }),
+          );
 
           await matter.updateAccessoryState(
             uuid,

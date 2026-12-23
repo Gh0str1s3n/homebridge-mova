@@ -206,3 +206,20 @@ test('vorhandene Schalter werden wiederverwendet', async t => {
   assert.ok(cached.getService('switch'));
   assert.deepEqual(removed, []);
 });
+
+test('ein Start während des Moduswechsels verwendet den neuen Modus', async t => {
+  const { vacuums, commands } = await run(t, { devices: twoRobots });
+  const upstairs = vacuums.find(vacuum => vacuum.displayName === 'Oben').handlers;
+  for (const mode of [0, 1, 2]) {
+    commands.length = 0;
+    await Promise.all([
+      upstairs.rvcCleanMode.changeToMode({ newMode: mode }),
+      upstairs.rvcRunMode.changeToMode({ newMode: 1 }),
+    ]);
+    assert.deepEqual(
+      commands.filter(([name]) => name === 'setCleaningMode'),
+      [['setCleaningMode', 'oben', mode], ['setCleaningMode', 'oben', mode]],
+    );
+    assert.deepEqual(commands.at(-1), ['startCleaning', 'oben']);
+  }
+});

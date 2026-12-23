@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0-beta.2 - 2026-12-23
+
+### Fixed
+
+- A cleaning that is started while the cleaning mode is still being changed
+  uses the new mode. It used the previous one before, for example vacuum and mop
+  instead of vacuum only. Found through a report by @catalinbulichi-dev in
+  issue #12
+
 ## 1.4.0-beta.1 - 2026-12-22
 
 ### Fixed
