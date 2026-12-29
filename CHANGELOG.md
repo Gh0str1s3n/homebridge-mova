@@ -1,44 +1,6 @@
 # Changelog
 
-## 1.4.0-beta.3 - 2026-12-24
-
-### Added
-
-- **MOVA Z60 Ultra Roller Complete** (`mova.vacuum.r9540h`), **MOVA E30 Ultra**
-  (`dreame.vacuum.r2427a`) and **MOVA E50 Pro Ultra** (`mova.vacuum.r6710a`)
-  work without experimental model support. Confirmed by @catalinbulichi-dev in
-  issue #12 and @DomeyS in issue #4
-- **Room names in English and French:** standard room names follow the language
-  setting of the plugin instead of always being German. Requested in issue #13
-
-### Fixed
-
-- Rooms hidden in the MOVA app no longer appear in Apple Home. Reported in
-  issue #13, with the solution by @DomeyS in issue #4
-
-### Upgrade notes
-
-- With the language set to automatic, standard room names change from German to
-  English for accounts outside Germany. Select German to keep them
-
-## 1.4.0-beta.2 - 2026-12-23
-
-### Fixed
-
-- A cleaning that is started while the cleaning mode is still being changed
-  uses the new mode. It used the previous one before, for example vacuum and mop
-  instead of vacuum only. Found through a report by @catalinbulichi-dev in
-  issue #12
-
-## 1.4.0-beta.1 - 2026-12-22
-
-### Fixed
-
-- A vacuum with two rooms of the same name is published again. Matter rejects
-  duplicate names, so they are numbered, for example "Bathroom" and
-  "Bathroom 2". Thanks to @catalinbulichi-dev for the report in issue #12
-
-## 1.4.0-beta.0 - 2026-12-22
+## 1.4.0 - 2026-12-29
 
 ### Added
 
@@ -48,18 +10,39 @@
   Requested by @bubez81 in issue #1 and @catalinbulichi-dev in issue #12
 - **Presets per vacuum:** with more than one vacuum, the settings page asks
   which one a preset belongs to
+- **MOVA Z60 Ultra Roller Complete** (`mova.vacuum.r9540h`), **MOVA E30 Ultra**
+  (`dreame.vacuum.r2427a`) and **MOVA E50 Pro Ultra** (`mova.vacuum.r6710a`)
+  work without experimental model support. Confirmed by @catalinbulichi-dev in
+  issue #12 and @DomeyS in issue #4
+- **Room names in English and French:** standard room names follow the language
+  setting of the plugin instead of always being German. Requested in issue #13
 - Log messages name the vacuum when there is more than one
+
+### Fixed
+
+- A cleaning that is started while the cleaning mode is still being changed
+  uses the new mode. It used the previous one before, for example vacuum and mop
+  instead of vacuum only. Found through a report by @catalinbulichi-dev in
+  issue #12
+- A vacuum with two rooms of the same name is published. Matter rejects
+  duplicate names, so they are numbered, for example "Bathroom" and
+  "Bathroom 2". Reported by @catalinbulichi-dev in issue #12
+- Rooms hidden in the MOVA app no longer appear in Apple Home. Reported in
+  issue #13, with the solution by @DomeyS in issue #4
 
 ### Upgrade notes
 
 - A vacuum that is already paired stays paired, and existing presets and
   switches are kept. Additional vacuums need to be paired once with their own
   Matter code
+- With the language set to automatic, standard room names change from German to
+  English for accounts outside Germany. Select German to keep them
 
 ### Known limitations
 
-- The plugin author owns one vacuum. Two vacuums were only tested with a
-  simulated MOVA cloud so far
+- Rooms are read from one map. Choosing between several maps or floors is not
+  supported yet, see issue #2
+- French room names and hidden rooms were only tested with simulated maps so far
 
 ## 1.3.1 - 2026-12-22
 
