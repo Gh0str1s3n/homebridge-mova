@@ -85,10 +85,11 @@ export function createMovaRoomStore(storagePath: string): MovaRoomStore {
     save(did, rooms) {
       const saved = lastSave.then(async () => {
         const content = await readAll();
-        content[String(did)] = rooms.map(({ id, name, mapId }) => ({
+        content[String(did)] = rooms.map(({ id, name, mapId, mapName }) => ({
           id,
           name,
           mapId,
+          ...(mapName === undefined ? {} : { mapName }),
         }));
         await writeFile(file, `${JSON.stringify(content, null, 2)}\n`, {
           mode: 0o600,

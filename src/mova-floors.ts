@@ -1,0 +1,171 @@
+import type { MovaCloud, MovaDevice, MovaMaps, MovaRoom } from './mova-cloud.js';
+
+const AREAS_PER_MAP = 100;
+const MAP_CHECK_ATTEMPTS = 8;
+const MAP_CHECK_DELAY_MS = 2_000;
+
+// Charging, or fully charged in the station.
+const STATION_CHARGING_STATUSES = [1, 3];
+
+export interface MovaArea {
+  // The room in Matter; the room numbers of MOVA repeat on every map.
+  areaId: number;
+  room: MovaRoom;
+}
+
+type LoadedMaps = Pick<MovaMaps, 'rooms'> & Partial<MovaMaps>;
+
+// Connects the rooms in Apple Home with the maps of the vacuum, and makes sure
+// that a cleaning uses the right map.
+export class MovaFloors {
+  readonly areas: readonly MovaArea[];
+  readonly maps: ReadonlyArray<{ mapId: number; name: string }>;
+  // Is also true when only one of the maps has rooms.
+  readonly hasSeveralMaps: boolean;
+  private activeMapId?: number;
+  private stationMapId?: number;
+
+  constructor(
+    private readonly cloud: Pick<
+      MovaCloud, 'getMaps' | 'getVacuumStatus' | 'selectMap'
+    >,
+    private readonly device: MovaDevice,
+    { rooms, mapCount = 0, currentMapId, stationMapId }: LoadedMaps,
+    private readonly checkDelayMs = MAP_CHECK_DELAY_MS,
+  ) {
+    const names = new Map(
+      rooms.map(room => [room.mapId, room.mapName ?? 'Zuhause']),
+    );
+
+    this.maps = [...names].map(([mapId, name]) => ({ mapId, name }));
+    this.hasSeveralMaps = Math.max(mapCount, names.size) > 1;
+    this.activeMapId = this.hasSeveralMaps ? currentMapId : rooms[0]?.mapId;
+    this.stationMapId = stationMapId;
+    // With rooms on one map the numbers stay as they were in earlier versions.
+    this.areas = rooms.map(room => ({
+      areaId: names.size > 1
+        ? room.mapId * AREAS_PER_MAP + room.id
+        : room.id,
+      room,
+    }));
+  }
+
+  get activeMapName(): string {
+    return this.getMapName(this.activeMapId);
+  }
+
+  getArea(areaId: number): MovaArea | undefined {
+    return this.areas.find(area => area.areaId === areaId);
+  }
+
+  getRooms(areaIds: readonly number[]): MovaRoom[] {
+    return areaIds.flatMap(areaId => this.getArea(areaId)?.room ?? []);
+  }
+
+  areOnOneMap(areaIds: readonly number[]): boolean {
+    return new Set(this.getRooms(areaIds).map(room => room.mapId)).size <= 1;
+  }
+
+  // The area of a room the vacuum reports, which is always on the active map.
+  findActiveArea(roomId: number): number | undefined {
+    return this.areas.find(({ room }) =>
+      room.id === roomId && room.mapId === this.activeMapId)?.areaId;
+  }
+
+  getActiveAreaIds(): number[] {
+    return this.areas
+      .filter(({ room }) => room.mapId === this.activeMapId)
+      .map(({ areaId }) => areaId);
+  }
+
+  // The map can be changed in the MOVA app at any time.
+  async refresh(): Promise<void> {
+    if (!this.hasSeveralMaps) {
+      return;
+    }
+
+    this.activeMapId = undefined;
+    const { currentMapId, stationMapId } = await this.cloud.getMaps(this.device);
+
+    this.activeMapId = currentMapId;
+    this.stationMapId = stationMapId;
+  }
+
+  // Must run before every start. Room numbers repeat on every map, so with the
+  // wrong one the vacuum cleans a different room, or gets lost and does not
+  // find its station. Returns the name of the map if it had to be changed.
+  async prepare(areaIds: readonly number[]): Promise<string | undefined> {
+    if (!this.hasSeveralMaps) {
+      return undefined;
+    }
+
+    const selectedMapId = this.getRooms(areaIds)[0]?.mapId;
+    const { chargingStatus, taskStatus } =
+      await this.cloud.getVacuumStatus(this.device.did);
+    const isRunning = (taskStatus ?? 0) > 0;
+    const isInStation = !isRunning
+      && STATION_CHARGING_STATUSES.includes(chargingStatus ?? 0);
+
+    try {
+      await this.refresh();
+    } catch (error: unknown) {
+      // Without rooms and away from the station, nothing depends on the map.
+      if (selectedMapId === undefined && !isInStation) {
+        return undefined;
+      }
+
+      throw error;
+    }
+
+    // In the station the vacuum is on that floor, whatever map is active.
+    const stationMapId = isInStation ? this.stationMapId : undefined;
+    const mapId = selectedMapId ?? stationMapId;
+
+    if (mapId === undefined || mapId === this.activeMapId && (
+      stationMapId === undefined || mapId === stationMapId
+    )) {
+      return undefined;
+    }
+
+    if (isRunning) {
+      throw new Error(
+        'Während einer Reinigung kann die Karte nicht gewechselt werden.',
+      );
+    }
+
+    if (stationMapId !== undefined && mapId !== stationMapId) {
+      throw new Error(
+        'Der Saugroboter steht in der Station auf einer anderen Karte. '
+        + `Für „${this.getMapName(mapId)}“ muss er zuerst dorthin getragen werden.`,
+      );
+    }
+
+    await this.activate(mapId);
+    return this.getMapName(mapId);
+  }
+
+  private async activate(mapId: number): Promise<void> {
+    await this.cloud.selectMap(this.device.did, mapId);
+
+    for (let attempt = 0; attempt < MAP_CHECK_ATTEMPTS; attempt += 1) {
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, this.checkDelayMs);
+      });
+      await this.refresh().catch(() => undefined);
+
+      if (this.activeMapId === mapId) {
+        return;
+      }
+    }
+
+    throw new Error(
+      `Die Karte „${this.getMapName(mapId)}“ konnte nicht aktiviert werden. `
+      + 'Die Reinigung wurde nicht gestartet.',
+    );
+  }
+
+  private getMapName(mapId: number | undefined): string {
+    return this.maps.find(map => map.mapId === mapId)?.name
+      ?? (mapId === undefined ? 'unbekannt' : `Karte ${mapId}`);
+  }
+}

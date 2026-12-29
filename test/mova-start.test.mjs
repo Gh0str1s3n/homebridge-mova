@@ -136,7 +136,7 @@ test('nutzt die letzten bekannten Räume, wenn die Karte beim Start fehlt', asyn
   const { api, published, events } = matterApi();
   let attempts = 0;
   await registerMovaMatterVacuum(api, log, {
-    getRooms: async () => { attempts += 1; throw new Error('Karte fehlt'); },
+    getMaps: async () => { attempts += 1; throw new Error('Karte fehlt'); },
     getVacuumStatus: async () => ({ state: 13, errorCode: 0 }),
   }, { did: '1', model: 'm' }, {
     load: async () => [{ id: 3, name: 'Küche', mapId: 1 }], save: async () => {},
@@ -149,7 +149,7 @@ test('nutzt die letzten bekannten Räume, wenn die Karte beim Start fehlt', asyn
 test('meldet einen festsitzenden Roboter mit Grund an Matter', async () => {
   const { api, updates, events } = matterApi();
   await registerMovaMatterVacuum(api, log, {
-    getRooms: async () => [],
+    getMaps: async () => ({ rooms: [] }),
     getVacuumStatus: async () => ({ state: 4, errorCode: 80 }),
   }, { did: '1', model: 'm' }, { load: async () => [], save: async () => {} }, []);
   events.shutdown();

@@ -63,7 +63,9 @@ async function run(t, { devices, config = {}, cached = [], rooms = {}, brokenSta
   stub('login', async () => {});
   stub('isAuthenticated', () => true);
   stub('getDevices', async () => devices);
-  stub('getRooms', async device => rooms[device.did] ?? [room(1, `Raum von ${device.did}`)]);
+  const getRooms = async device => rooms[device.did] ?? [room(1, `Raum von ${device.did}`)];
+  stub('getRooms', getRooms);
+  stub('getMaps', async device => ({ mapCount: 1, currentMapId: 1, rooms: await getRooms(device) }));
   stub('getVacuumStatus', async did => {
     if (brokenStatus.includes(did)) throw new Error('kein Status');
     return { state: 13, errorCode: 0, battery: 80 };

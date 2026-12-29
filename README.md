@@ -254,6 +254,27 @@ Vacuum, and vacuum and mop, can also be set to quiet or maximum suction.
 Apple Home shows the regular setting as **Automatic**. It uses the suction level
 last set on the vacuum.
 
+### Several maps
+
+With more than one saved map, for example one for each floor, the rooms of all
+maps are available. Rooms with the same name on different maps show the name of
+their map, for example "Bathroom (Ground Floor)". Maps can be named in the MOVA
+app.
+
+- Select rooms of one map at a time. A selection across maps is refused.
+- Before every start, the plugin checks which map is active and changes it if
+  necessary. Rooms are not cleaned if that fails. The vacuum must be carried to
+  the other floor by hand.
+- In its station, the vacuum cleans the floor of the station, whatever map is
+  active in the MOVA app. Rooms of another floor are refused until it has been
+  carried there.
+- Away from its station, starting without a room selection cleans the map that is
+  active in the MOVA app. Select a room to be sure that the right map is used.
+- Presets do not change the map. They use the rooms of the map that was active
+  when the rooms were loaded on the settings page.
+- Automations that use single rooms must be set again when a second map is
+  added, because the rooms get new numbers.
+
 ### Room settings switch
 
 The **Raumeinstellungen** (room settings) switch cleans every room the way it

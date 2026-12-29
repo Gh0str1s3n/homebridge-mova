@@ -8,6 +8,8 @@ import {
 } from './mova-region.js';
 
 import {
+  combineMovaMaps,
+  decodeMovaMap,
   decodeMovaRobotLocation,
   decodeMovaRooms,
   mergeMovaRoomCleaningSettings,
@@ -124,9 +126,20 @@ interface MovaDownloadUrlResponse {
 
 interface MovaStoredMapEntry {
   id?: number;
+  name?: string;
   first?: number;
   map?: string;
   thb?: string;
+}
+
+export interface MovaMaps {
+  // Also counts maps without rooms.
+  mapCount: number;
+  // Unknown when MOVA names a map that is not in the list.
+  currentMapId?: number;
+  // Unknown when no map, or more than one, contains a station.
+  stationMapId?: number;
+  rooms: MovaRoom[];
 }
 
 interface MovaStoredMapFile {
@@ -581,7 +594,10 @@ export class MovaCloud {
     return statusSnapshot;
   }
 
-  async getRooms(device: MovaDevice): Promise<MovaRoom[]> {
+  private async getStoredMaps(device: MovaDevice): Promise<{
+    file: MovaStoredMapFile;
+    entries: MovaStoredMapEntry[];
+  }> {
     const requestId = Math.floor(Math.random() * 9000) + 1000;
     const response =
       await this.postAuthenticated<MovaCommandResponse>(
@@ -682,6 +698,13 @@ export class MovaCloud {
       );
     }
 
+    return { file: mapFile, entries: mapEntries };
+  }
+
+  // Reads the rooms of the active map.
+  async getRooms(device: MovaDevice): Promise<MovaRoom[]> {
+    const { file: mapFile, entries: mapEntries } =
+      await this.getStoredMaps(device);
     const preferredMap = mapEntries.find(
       entry => entry.id === mapFile.curr_id,
     ) ?? mapEntries.find(
@@ -707,6 +730,50 @@ export class MovaCloud {
     }
 
     return rooms;
+  }
+
+  // Reads the rooms of every saved map. The list entry of a map can have the
+  // number 0; the number inside the map is the one commands need.
+  async getMaps(device: MovaDevice): Promise<MovaMaps> {
+    const { file, entries } = await this.getStoredMaps(device);
+    const { language } = this.regionSettings;
+    const maps = entries.flatMap(entry => {
+      try {
+        return [{
+          ...decodeMovaMap(entry.thb ?? entry.map ?? '', language),
+          listId: entry.id,
+          name: entry.name,
+        }];
+      } catch {
+        // One broken map must not hide the others.
+        return [];
+      }
+    });
+    const rooms = combineMovaMaps(maps, language);
+
+    if (rooms.length === 0) {
+      throw new Error(
+        'In den gespeicherten MOVA-Karten wurden keine Räume erkannt.',
+      );
+    }
+
+    const currentMap = maps.find(map => map.id === file.curr_id)
+      ?? maps.find(map => map.listId === file.curr_id);
+    const stationMaps = maps.filter(map => map.hasStation);
+
+    return {
+      mapCount: entries.length,
+      currentMapId: currentMap?.id,
+      stationMapId: stationMaps.length === 1 ? stationMaps[0]!.id : undefined,
+      rooms,
+    };
+  }
+
+  // Makes another saved map the active one. The vacuum does not move.
+  async selectMap(did: string | number, mapId: number): Promise<void> {
+    await this.sendAction(did, 6, 2, [
+      { piid: 4, value: JSON.stringify({ sm: {}, mapid: mapId }) },
+    ]);
   }
 
   async getRoomsWithCleaningSettings(

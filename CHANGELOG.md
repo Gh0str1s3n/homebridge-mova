@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Several maps:** the rooms of every saved map are available in Apple Home.
+  The plugin activates the right map before a start, and uses the map of the
+  station when the vacuum is docked. Requested in issue #2
+
 ## 1.4.0 - 2026-12-29
 
 ### Added
