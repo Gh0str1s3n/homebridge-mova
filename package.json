@@ -35,6 +35,10 @@
   ],
   "author": "Martin Raab",
   "license": "MIT",
+  "funding": {
+    "type": "kofi",
+    "url": "https://ko-fi.com/gh0str1s3n"
+  },
   "homepage": "https://github.com/Gh0str1s3n/homebridge-mova#readme",
   "repository": {
     "type": "git",
