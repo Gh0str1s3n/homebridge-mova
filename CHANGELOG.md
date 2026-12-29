@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Log messages in English:** they follow the language setting of the plugin
+  instead of always being German. With French they are in English
+
 ## 1.5.0-beta.0 - 2026-12-30
 
 ### Added

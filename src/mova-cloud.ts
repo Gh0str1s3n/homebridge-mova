@@ -6,6 +6,7 @@ import {
   type MovaRegionOptions,
   type MovaRegionSettings,
 } from './mova-region.js';
+import { text } from './mova-text.js';
 
 import {
   combineMovaMaps,
@@ -482,7 +483,10 @@ export class MovaCloud {
 
     if (!Array.isArray(records)) {
       throw this.responseError(
-        'Die MOVA-Cloud hat keine Geräteliste geliefert.', response, 'device-list',
+        text(
+          'Die MOVA-Cloud hat keine Geräteliste geliefert.',
+          'The MOVA cloud returned no device list.',
+        ), response, 'device-list',
       );
     }
 
@@ -533,7 +537,7 @@ export class MovaCloud {
 
     if (response?.code !== 0) {
       throw this.responseError(
-        'MOVA-Statusabruf fehlgeschlagen.', response,
+        text('MOVA-Statusabruf fehlgeschlagen.', 'MOVA status request failed.'), response,
       );
     }
 
@@ -541,7 +545,10 @@ export class MovaCloud {
 
     if (!Array.isArray(results)) {
       throw new Error(
-        'Die MOVA-Cloud hat keine Statuswerte geliefert.',
+        text(
+          'Die MOVA-Cloud hat keine Statuswerte geliefert.',
+          'The MOVA cloud returned no status values.',
+        ),
       );
     }
 
@@ -587,7 +594,10 @@ export class MovaCloud {
       && statusSnapshot.chargingStatus === undefined
     ) {
       throw new Error(
-        'Die MOVA-Cloud hat keinen verwertbaren Betriebszustand geliefert.',
+        text(
+          'Die MOVA-Cloud hat keinen verwertbaren Betriebszustand geliefert.',
+          'The MOVA cloud returned no usable operating state.',
+        ),
       );
     }
 
@@ -633,7 +643,10 @@ export class MovaCloud {
       )
     ) {
       throw this.responseError(
-        'MOVA-Kartenliste konnte nicht gelesen werden.', response,
+        text(
+          'MOVA-Kartenliste konnte nicht gelesen werden.',
+          'The MOVA map list could not be read.',
+        ), response,
         'device-command', mapProperty?.code,
       );
     }
@@ -647,13 +660,19 @@ export class MovaCloud {
           : mapProperty?.value as MovaMapDescriptor;
     } catch {
       throw new Error(
-        'Die MOVA-Kartenliste enthält ungültige Daten.',
+        text(
+          'Die MOVA-Kartenliste enthält ungültige Daten.',
+          'The MOVA map list contains invalid data.',
+        ),
       );
     }
 
     if (!mapDescriptor?.object_name) {
       throw new Error(
-        'Die MOVA-Kartenliste enthält keinen Dateiverweis.',
+        text(
+          'Die MOVA-Kartenliste enthält keinen Dateiverweis.',
+          'The MOVA map list contains no file reference.',
+        ),
       );
     }
 
@@ -670,7 +689,10 @@ export class MovaCloud {
 
     if (downloadUrl?.code !== 0 || typeof downloadUrl.data !== 'string' || !downloadUrl.data) {
       throw this.responseError(
-        'MOVA-Karten-Download konnte nicht vorbereitet werden.', downloadUrl, 'map-url',
+        text(
+          'MOVA-Karten-Download konnte nicht vorbereitet werden.',
+          'The MOVA map download could not be prepared.',
+        ), downloadUrl, 'map-url',
       );
     }
 
@@ -686,7 +708,10 @@ export class MovaCloud {
         : downloaded;
     } catch {
       throw new Error(
-        'Die gespeicherte MOVA-Karte enthält ungültige Daten.',
+        text(
+          'Die gespeicherte MOVA-Karte enthält ungültige Daten.',
+          'The saved MOVA map contains invalid data.',
+        ),
       );
     }
 
@@ -694,7 +719,10 @@ export class MovaCloud {
 
     if (!Array.isArray(mapEntries) || mapEntries.length === 0) {
       throw new Error(
-        'Die gespeicherte MOVA-Karte enthält keine Karteneinträge.',
+        text(
+          'Die gespeicherte MOVA-Karte enthält keine Karteneinträge.',
+          'The saved MOVA map contains no map entries.',
+        ),
       );
     }
 
@@ -714,7 +742,10 @@ export class MovaCloud {
 
     if (!encodedMap) {
       throw new Error(
-        'Die gespeicherte MOVA-Karte enthält kein Raumabbild.',
+        text(
+          'Die gespeicherte MOVA-Karte enthält kein Raumabbild.',
+          'The saved MOVA map contains no room image.',
+        ),
       );
     }
 
@@ -725,7 +756,10 @@ export class MovaCloud {
 
     if (rooms.length === 0) {
       throw new Error(
-        'In der MOVA-Karte wurden keine Räume erkannt.',
+        text(
+          'In der MOVA-Karte wurden keine Räume erkannt.',
+          'No rooms were found in the MOVA map.',
+        ),
       );
     }
 
@@ -753,7 +787,10 @@ export class MovaCloud {
 
     if (rooms.length === 0) {
       throw new Error(
-        'In den gespeicherten MOVA-Karten wurden keine Räume erkannt.',
+        text(
+          'In den gespeicherten MOVA-Karten wurden keine Räume erkannt.',
+          'No rooms were found in the saved MOVA maps.',
+        ),
       );
     }
 
@@ -817,7 +854,10 @@ export class MovaCloud {
       )
     ) {
       throw this.responseError(
-        'Aktive MOVA-Karte konnte nicht gelesen werden.', response,
+        text(
+          'Aktive MOVA-Karte konnte nicht gelesen werden.',
+          'The active MOVA map could not be read.',
+        ), response,
         'device-command', currentMapProperty?.code,
       );
     }
@@ -831,7 +871,10 @@ export class MovaCloud {
 
     if (!mapObjectName) {
       throw new Error(
-        'Die aktive MOVA-Karte enthält keinen Dateiverweis.',
+        text(
+          'Die aktive MOVA-Karte enthält keinen Dateiverweis.',
+          'The active MOVA map contains no file reference.',
+        ),
       );
     }
 
@@ -848,7 +891,10 @@ export class MovaCloud {
 
     if (downloadUrl?.code !== 0 || typeof downloadUrl.data !== 'string' || !downloadUrl.data) {
       throw this.responseError(
-        'Download der aktiven MOVA-Karte konnte nicht vorbereitet werden.', downloadUrl, 'map-url',
+        text(
+          'Download der aktiven MOVA-Karte konnte nicht vorbereitet werden.',
+          'The download of the active MOVA map could not be prepared.',
+        ), downloadUrl, 'map-url',
       );
     }
 
@@ -859,7 +905,10 @@ export class MovaCloud {
 
     if (!encodedMap) {
       throw new Error(
-        'Die aktive MOVA-Karte enthält kein Raumabbild.',
+        text(
+          'Die aktive MOVA-Karte enthält kein Raumabbild.',
+          'The active MOVA map contains no room image.',
+        ),
       );
     }
 
@@ -872,13 +921,19 @@ export class MovaCloud {
       );
     } catch {
       throw new Error(
-        'Die aktive MOVA-Karte konnte nicht ausgewertet werden.',
+        text(
+          'Die aktive MOVA-Karte konnte nicht ausgewertet werden.',
+          'The active MOVA map could not be processed.',
+        ),
       );
     }
 
     if (currentRooms.length === 0) {
       throw new Error(
-        'In der aktiven MOVA-Karte wurden keine Räume erkannt.',
+        text(
+          'In der aktiven MOVA-Karte wurden keine Räume erkannt.',
+          'No rooms were found in the active MOVA map.',
+        ),
       );
     }
 
@@ -920,7 +975,10 @@ export class MovaCloud {
 
     if (response?.code !== 0) {
       throw this.responseError(
-        'Live-Karte konnte nicht angefragt werden.', response, 'device-command',
+        text(
+          'Live-Karte konnte nicht angefragt werden.',
+          'The live map could not be requested.',
+        ), response, 'device-command',
       );
     }
 
@@ -947,7 +1005,10 @@ export class MovaCloud {
 
     if (downloadUrl?.code !== 0 || typeof downloadUrl.data !== 'string' || !downloadUrl.data) {
       throw this.responseError(
-        'Download der Live-Karte konnte nicht vorbereitet werden.', downloadUrl, 'map-url',
+        text(
+          'Download der Live-Karte konnte nicht vorbereitet werden.',
+          'The live map download could not be prepared.',
+        ), downloadUrl, 'map-url',
       );
     }
 
@@ -994,7 +1055,10 @@ export class MovaCloud {
       || (resultCode !== undefined && resultCode !== 0)
     ) {
       throw this.responseError(
-        'MOVA-Befehl fehlgeschlagen.', response, 'device-command', resultCode,
+        text(
+          'MOVA-Befehl fehlgeschlagen.',
+          'MOVA command failed.',
+        ), response, 'device-command', resultCode,
       );
     }
   }
@@ -1088,7 +1152,7 @@ export class MovaCloud {
       4,
       4,
       level,
-      'Saugstufe konnte nicht gesetzt werden',
+      text('Saugstufe konnte nicht gesetzt werden', 'The suction level could not be set'),
     );
   }
 
@@ -1101,7 +1165,10 @@ export class MovaCloud {
       4,
       26,
       enabled ? 1 : 0,
-      'Angepasste Raumreinigung konnte nicht umgeschaltet werden',
+      text(
+        'Angepasste Raumreinigung konnte nicht umgeschaltet werden',
+        'Customized room cleaning could not be switched',
+      ),
     );
   }
 
@@ -1131,8 +1198,14 @@ export class MovaCloud {
 
     throw new Error(
       enabled
-        ? 'Der Roboter hat die automatische Raumreinigung nicht rechtzeitig übernommen.'
-        : 'Der Roboter hat den einheitlichen Reinigungsmodus nicht rechtzeitig übernommen.',
+        ? text(
+          'Der Roboter hat die automatische Raumreinigung nicht rechtzeitig übernommen.',
+          'The vacuum did not apply the customized room cleaning in time.',
+        )
+        : text(
+          'Der Roboter hat den einheitlichen Reinigungsmodus nicht rechtzeitig übernommen.',
+          'The vacuum did not apply the uniform cleaning mode in time.',
+        ),
     );
   }
 
@@ -1143,7 +1216,10 @@ export class MovaCloud {
     // Mode 3 (mop after vacuuming) is used by cleaning presets only.
     if (![0, 1, 2, 3].includes(mode)) {
       throw new Error(
-        `Nicht unterstützter Reinigungsmodus: ${mode}`,
+        text(
+          `Nicht unterstützter Reinigungsmodus: ${mode}`,
+          `Unsupported cleaning mode: ${mode}`,
+        ),
       );
     }
 
@@ -1188,7 +1264,10 @@ export class MovaCloud {
       )
     ) {
       throw this.responseError(
-        'Aktueller Reinigungsmodus konnte nicht gelesen werden.', getResponse,
+        text(
+          'Aktueller Reinigungsmodus konnte nicht gelesen werden.',
+          'The current cleaning mode could not be read.',
+        ), getResponse,
         'device-command', currentProperty?.code,
       );
     }
@@ -1197,7 +1276,10 @@ export class MovaCloud {
 
     if (!Number.isInteger(rawValue)) {
       throw new Error(
-        'Die MOVA-Cloud hat keinen gültigen Reinigungsmodus geliefert.',
+        text(
+          'Die MOVA-Cloud hat keinen gültigen Reinigungsmodus geliefert.',
+          'The MOVA cloud returned no valid cleaning mode.',
+        ),
       );
     }
 
@@ -1218,7 +1300,10 @@ export class MovaCloud {
       4,
       23,
       encodedValue,
-      'Reinigungsmodus konnte nicht gesetzt werden',
+      text(
+        'Reinigungsmodus konnte nicht gesetzt werden',
+        'The cleaning mode could not be set',
+      ),
     );
   }
 

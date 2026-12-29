@@ -1,3 +1,5 @@
+import { text } from './mova-text.js';
+
 export type MovaRoomCleaningSelection = readonly [
   roomId: number,
   cleaningTimes: number,
@@ -16,7 +18,10 @@ export function createStandardRoomCleaningSelections(
 
   if (uniqueRoomIds.length === 0) {
     throw new Error(
-      'Für die Raumreinigung wurde kein gültiger Raum ausgewählt.',
+      text(
+        'Für die Raumreinigung wurde kein gültiger Raum ausgewählt.',
+        'No valid room was selected for the room cleaning.',
+      ),
     );
   }
 

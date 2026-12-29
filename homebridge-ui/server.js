@@ -5,6 +5,7 @@ import {
 
 import { MovaCloud } from '../dist/mova-cloud.js';
 import { getExperimentalModelMode } from '../dist/mova-devices.js';
+import { setLogLanguage } from '../dist/mova-text.js';
 import {
   getMovaVacuumName,
   selectMovaVacuums,
@@ -40,6 +41,8 @@ class MovaUiServer extends HomebridgePluginUiServer {
 
   async discoverRooms(payload) {
     const text = payload?.uiLanguage === 'de' ? texts.de : texts.en;
+    setLogLanguage(payload?.uiLanguage === 'de' ? 'de' : 'en');
+
     const username = typeof payload?.username === 'string'
       ? payload.username.trim()
       : '';

@@ -25,6 +25,7 @@ import {
 import { createStandardRoomCleaningSelections } from './mova-cleaning.js';
 import { MovaRunProgress } from './mova-progress.js';
 import { MovaRoomSettings } from './mova-room-settings.js';
+import { text } from './mova-text.js';
 
 const PLUGIN_NAME = 'homebridge-mova';
 const MATTER_PLATFORM_NAME = 'MovaVacuum';
@@ -232,7 +233,45 @@ export function getLiveOperationalState(
 function getCleaningModeLabel(
   mode: number | undefined,
 ): string {
-  return getMovaMode(mode)?.label ?? 'Unbekannt';
+  const definition = getMovaMode(mode);
+
+  return definition
+    ? text(definition.label, definition.englishLabel)
+    : text('Unbekannt', 'Unknown');
+}
+
+function unknownText(): string {
+  return text('unbekannt', 'unknown');
+}
+
+function describeStatus(
+  status: MovaVacuumStatus,
+  mode: number | undefined,
+): string {
+  const unknown = unknownText();
+  const customized = status.customizedCleaning === 1
+    ? text('aktiv', 'active')
+    : status.customizedCleaning === 0
+      ? text('inaktiv', 'inactive')
+      : unknown;
+
+  return `${text('MOVA-Live-Status: Zustand', 'MOVA live status: state')}=${
+    status.state ?? unknown
+  }, ${text('Fehler', 'error')}=${
+    status.errorCode ?? unknown
+  }, ${text('Status', 'status')}=${
+    status.status ?? unknown
+  }, ${text('Aufgabe', 'task')}=${
+    status.taskStatus ?? unknown
+  }, ${text('Laden', 'charging')}=${
+    status.chargingStatus ?? unknown
+  }, ${text('Akku', 'battery')}=${
+    status.battery ?? unknown
+  }${text(' %', '%')}, ${text('Modus-Rohwert', 'raw mode')}=${
+    status.cleaningModeRaw ?? unknown
+  }, ${text('Raumanpassung', 'room settings')}=${
+    customized
+  }, ${text('Modus', 'mode')}=${getCleaningModeLabel(mode)}.`;
 }
 
 function getBatteryLevel(device: MovaDevice): number {
@@ -257,15 +296,18 @@ async function loadRooms(
       const { rooms } = maps;
 
       log.info(
-        `${rooms.length} MOVA-Räume für Apple Home geladen: ${
-          rooms.map(room => room.name).join(', ')
-        }.`,
+        `${rooms.length} ${
+          text('MOVA-Räume für Apple Home geladen', 'MOVA rooms loaded for Apple Home')
+        }: ${rooms.map(room => room.name).join(', ')}.`,
       );
 
       try {
         await roomStore.save(device.did, rooms);
       } catch {
-        log.warn('MOVA-Räume konnten nicht zwischengespeichert werden.');
+        log.warn(text(
+          'MOVA-Räume konnten nicht zwischengespeichert werden.',
+          'MOVA rooms could not be cached.',
+        ));
       }
 
       return maps;
@@ -274,7 +316,10 @@ async function loadRooms(
         ? error.message
         : String(error);
 
-      log.warn(`MOVA-Räume konnten nicht geladen werden: ${message}`);
+      log.warn(text(
+        `MOVA-Räume konnten nicht geladen werden: ${message}`,
+        `MOVA rooms could not be loaded: ${message}`,
+      ));
     }
 
     const delay = retryDelays[attempt];
@@ -294,8 +339,14 @@ async function loadRooms(
 
   log.warn(
     savedRooms.length > 0
-      ? `${savedRooms.length} zuletzt bekannte MOVA-Räume werden verwendet.`
-      : 'Der Saugroboter wird ohne Raumauswahl veröffentlicht.',
+      ? text(
+        `${savedRooms.length} zuletzt bekannte MOVA-Räume werden verwendet.`,
+        `Using the ${savedRooms.length} last known MOVA rooms.`,
+      )
+      : text(
+        'Der Saugroboter wird ohne Raumauswahl veröffentlicht.',
+        'The vacuum is published without room selection.',
+      ),
   );
 
   return { rooms: savedRooms };
@@ -314,7 +365,10 @@ export async function registerMovaMatterVacuum(
 
   if (!matter || !api.isMatterEnabled()) {
     log.warn(
-      'Matter ist nicht aktiviert. Der native Saugroboter wird übersprungen.',
+      text(
+        'Matter ist nicht aktiviert. Der native Saugroboter wird übersprungen.',
+        'Matter is not enabled. The native vacuum is skipped.',
+      ),
     );
     return undefined;
   }
@@ -343,9 +397,9 @@ export async function registerMovaMatterVacuum(
 
   if (floors.hasSeveralMaps) {
     log.info(
-      `MOVA-Karten mit Räumen: ${
+      `${text('MOVA-Karten mit Räumen', 'MOVA maps with rooms')}: ${
         floors.maps.map(map => map.name).join(', ')
-      }. Aktiv: ${floors.activeMapName}.`,
+      }. ${text('Aktiv', 'Active')}: ${floors.activeMapName}.`,
     );
   }
 
@@ -472,7 +526,11 @@ export async function registerMovaMatterVacuum(
     currentAreaId = areaId;
 
     if (areaId !== null) {
-      log.info(`${displayName} ist jetzt hier: ${floors.getArea(areaId)?.room.name}.`);
+      log.info(
+        `${displayName} ${text('ist jetzt hier', 'is now here')}: ${
+          floors.getArea(areaId)?.room.name
+        }.`,
+      );
     }
   };
 
@@ -510,7 +568,10 @@ export async function registerMovaMatterVacuum(
           ? error.message
           : String(error);
 
-        log.warn(`MOVA-Live-Raum konnte nicht gelesen werden: ${message}`);
+        log.warn(text(
+          `MOVA-Live-Raum konnte nicht gelesen werden: ${message}`,
+          `The current MOVA room could not be read: ${message}`,
+        ));
         locationErrorWasLogged = true;
       }
     } finally {
@@ -530,12 +591,12 @@ export async function registerMovaMatterVacuum(
 
     if (fault) {
       log.warn(
-        `${displayName} braucht Hilfe: ${fault.label} (MOVA-Code ${
-          errorCode ?? 'unbekannt'
-        }).`,
+        `${displayName} ${text('braucht Hilfe', 'needs help')}: ${
+          fault.label
+        } (${text('MOVA-Code', 'MOVA code')} ${errorCode ?? unknownText()}).`,
       );
     } else {
-      log.info(`${displayName}: Fehler behoben.`);
+      log.info(text(`${displayName}: Fehler behoben.`, `${displayName}: problem resolved.`));
     }
   };
 
@@ -645,31 +706,7 @@ export async function registerMovaMatterVacuum(
       if (statusSignature !== lastStatusSignature) {
         lastStatusSignature = statusSignature;
 
-        log.info(
-          `MOVA-Live-Status: Zustand=${
-            liveStatus.state ?? 'unbekannt'
-          }, Fehler=${
-            liveStatus.errorCode ?? 'unbekannt'
-          }, Status=${
-            liveStatus.status ?? 'unbekannt'
-          }, Aufgabe=${
-            liveStatus.taskStatus ?? 'unbekannt'
-          }, Laden=${
-            liveStatus.chargingStatus ?? 'unbekannt'
-          }, Akku=${
-            liveStatus.battery ?? 'unbekannt'
-          } %, Modus-Rohwert=${
-            liveStatus.cleaningModeRaw ?? 'unbekannt'
-          }, Raumanpassung=${
-            liveStatus.customizedCleaning === 1
-              ? 'aktiv'
-              : liveStatus.customizedCleaning === 0
-                ? 'inaktiv'
-                : 'unbekannt'
-          }, Modus=${
-            getCleaningModeLabel(reportedCleaningMode)
-          }.`,
-        );
+        log.info(describeStatus(liveStatus, reportedCleaningMode));
       }
 
       statusErrorWasLogged = false;
@@ -680,7 +717,10 @@ export async function registerMovaMatterVacuum(
           : String(error);
 
         log.warn(
-          `MOVA-Live-Status konnte nicht gelesen werden: ${message}`,
+          text(
+            `MOVA-Live-Status konnte nicht gelesen werden: ${message}`,
+            `MOVA live status could not be read: ${message}`,
+          ),
         );
         statusErrorWasLogged = true;
       }
@@ -710,16 +750,22 @@ export async function registerMovaMatterVacuum(
     command: () => Promise<void>,
   ): Promise<void> => {
     try {
-      log.info(`Matter-Befehl: ${description} …`);
+      log.info(text(`Matter-Befehl: ${description} …`, `Matter command: ${description} …`));
       await command();
-      log.info(`Matter-Befehl erfolgreich: ${description}.`);
+      log.info(text(
+        `Matter-Befehl erfolgreich: ${description}.`,
+        `Matter command succeeded: ${description}.`,
+      ));
       scheduleLiveStatusUpdate();
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message
         : String(error);
 
-      log.error(`Matter-Befehl fehlgeschlagen: ${message}`);
+      log.error(text(
+        `Matter-Befehl fehlgeschlagen: ${message}`,
+        `Matter command failed: ${message}`,
+      ));
       throw new matter.status.Failure(message);
     }
   };
@@ -838,11 +884,14 @@ export async function registerMovaMatterVacuum(
             const selectedRoomNames = floors.getRooms(areaIds)
               .map(room => room.name);
             const settingsNote = roomSettings.isActive()
-              ? ' (mit Raumeinstellungen)'
+              ? text(' (mit Raumeinstellungen)', ' (with room settings)')
               : '';
             const commandDescription = selectedRoomNames.length > 0
-              ? `Raumreinigung starten: ${selectedRoomNames.join(', ')}${settingsNote}`
-              : `Reinigung starten${settingsNote}`;
+              ? text(
+                `Raumreinigung starten: ${selectedRoomNames.join(', ')}${settingsNote}`,
+                `start room cleaning: ${selectedRoomNames.join(', ')}${settingsNote}`,
+              )
+              : text(`Reinigung starten${settingsNote}`, `start cleaning${settingsNote}`);
 
             await execute(
               commandDescription,
@@ -850,7 +899,10 @@ export async function registerMovaMatterVacuum(
                 const newMapName = await floors.prepare(areaIds);
 
                 if (newMapName) {
-                  log.info(`Karte gewechselt: ${newMapName}.`);
+                  log.info(text(
+                    `Karte gewechselt: ${newMapName}.`,
+                    `Map changed: ${newMapName}.`,
+                  ));
                 }
 
                 const useRoomSettings = roomSettings.isActive();
@@ -905,7 +957,7 @@ export async function registerMovaMatterVacuum(
 
           if (newMode === 0) {
             await execute(
-              'Zur Station zurückkehren',
+              text('Zur Station zurückkehren', 'return to the station'),
               () => cloud.returnToDock(device.did),
             );
             runWasCancelled = true;
@@ -914,28 +966,31 @@ export async function registerMovaMatterVacuum(
           }
 
           throw new matter.status.ConstraintError(
-            `Nicht unterstützter Laufmodus: ${newMode}`,
+            text(
+              `Nicht unterstützter Laufmodus: ${newMode}`,
+              `Unsupported run mode: ${newMode}`,
+            ),
           );
         },
       },
       rvcOperationalState: {
         pause: async () => {
           await execute(
-            'Reinigung pausieren',
+            text('Reinigung pausieren', 'pause cleaning'),
             () => cloud.pauseCleaning(device.did),
           );
           await updateMatterState(1, 2);
         },
         resume: async () => {
           await execute(
-            'Reinigung fortsetzen',
+            text('Reinigung fortsetzen', 'resume cleaning'),
             () => cloud.startCleaning(device.did),
           );
           await updateMatterState(1, 1);
         },
         goHome: async () => {
           await execute(
-            'Zur Station zurückkehren',
+            text('Zur Station zurückkehren', 'return to the station'),
             () => cloud.returnToDock(device.did),
           );
           runWasCancelled = true;
@@ -946,7 +1001,10 @@ export async function registerMovaMatterVacuum(
         changeToMode: async ({ newMode }) => {
           if (!getMovaMode(newMode)) {
             throw new matter.status.ConstraintError(
-              `Nicht unterstützter Reinigungsmodus: ${newMode}`,
+              text(
+                `Nicht unterstützter Reinigungsmodus: ${newMode}`,
+                `Unsupported cleaning mode: ${newMode}`,
+              ),
             );
           }
 
@@ -954,7 +1012,10 @@ export async function registerMovaMatterVacuum(
             getCleaningModeLabel(newMode);
 
           await execute(
-            `Reinigungsmodus auf ${modeLabel} setzen`,
+            text(
+              `Reinigungsmodus auf ${modeLabel} setzen`,
+              `set cleaning mode to ${modeLabel}`,
+            ),
             () => roomSettings.runInOrder(async () => {
               await configureCleaningMode(newMode);
 
@@ -983,7 +1044,10 @@ export async function registerMovaMatterVacuum(
 
               if (invalidAreaIds.length > 0) {
                 throw new matter.status.ConstraintError(
-                  `Unbekannte MOVA-Raum-ID: ${invalidAreaIds.join(', ')}`,
+                  text(
+                    `Unbekannte MOVA-Raum-ID: ${invalidAreaIds.join(', ')}`,
+                    `Unknown MOVA room ID: ${invalidAreaIds.join(', ')}`,
+                  ),
                 );
               }
 
@@ -994,7 +1058,10 @@ export async function registerMovaMatterVacuum(
               if (!floors.areOnOneMap(newAreaIds)) {
                 if (newAreaIds.length < floors.areas.length) {
                   log.warn(
-                    'Raumauswahl abgelehnt: Die Räume liegen auf verschiedenen Karten.',
+                    text(
+                      'Raumauswahl abgelehnt: Die Räume liegen auf verschiedenen Karten.',
+                      'Room selection rejected: the rooms are on different maps.',
+                    ),
                   );
                   throw new matter.status.ConstraintError(
                     'The rooms are on different maps.',
@@ -1011,8 +1078,14 @@ export async function registerMovaMatterVacuum(
 
               log.info(
                 selectedNames.length > 0
-                  ? `Raumauswahl übernommen: ${selectedNames.join(', ')}.`
-                  : 'Raumauswahl aufgehoben: vollständige Reinigung.',
+                  ? text(
+                    `Raumauswahl übernommen: ${selectedNames.join(', ')}.`,
+                    `Rooms selected: ${selectedNames.join(', ')}.`,
+                  )
+                  : text(
+                    'Raumauswahl aufgehoben: vollständige Reinigung.',
+                    'Room selection cleared: full cleaning.',
+                  ),
               );
 
               setImmediate(() => {
@@ -1026,7 +1099,10 @@ export async function registerMovaMatterVacuum(
                     : String(error);
 
                   log.warn(
-                    `Raumauswahl konnte nicht im Matter-Cache gespeichert werden: ${message}`,
+                    text(
+                      `Raumauswahl konnte nicht im Matter-Cache gespeichert werden: ${message}`,
+                      `Room selection could not be saved in the Matter cache: ${message}`,
+                    ),
                   );
                 });
               });
@@ -1044,7 +1120,10 @@ export async function registerMovaMatterVacuum(
   );
 
   log.info(
-    `Nativer Matter-Saugroboter veröffentlicht: ${displayName}.`,
+    text(
+      `Nativer Matter-Saugroboter veröffentlicht: ${displayName}.`,
+      `Native Matter vacuum published: ${displayName}.`,
+    ),
   );
 
   await updateLiveStatus();

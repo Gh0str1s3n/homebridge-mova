@@ -11,6 +11,8 @@ const SUCTION_MAX = 3;
 interface MovaModeDefinition {
   mode: number;
   label: string;
+  // Only for log messages.
+  englishLabel: string;
   tags: readonly number[];
   // Cleaning mode of the vacuum: 0 vacuum, 1 mop, 2 both.
   cleaningMode: number;
@@ -21,17 +23,23 @@ interface MovaModeDefinition {
 // plain modes as "Automatic", so an additional mode with the Auto tag could not
 // be told apart from them.
 const MODES: readonly MovaModeDefinition[] = [
-  { mode: 0, label: 'Saugen', tags: [TAG_VACUUM], cleaningMode: 0 },
-  { mode: 1, label: 'Wischen', tags: [TAG_MOP], cleaningMode: 1 },
-  { mode: 2, label: 'Saugen und Wischen', tags: [TAG_VACUUM, TAG_MOP], cleaningMode: 2 },
-  { mode: 4, label: 'Saugen, leise', tags: [TAG_VACUUM, TAG_QUIET], cleaningMode: 0, suctionLevel: SUCTION_QUIET },
-  { mode: 5, label: 'Saugen, maximal', tags: [TAG_VACUUM, TAG_MAX], cleaningMode: 0, suctionLevel: SUCTION_MAX },
+  { mode: 0, label: 'Saugen', englishLabel: 'Vacuum', tags: [TAG_VACUUM], cleaningMode: 0 },
+  { mode: 1, label: 'Wischen', englishLabel: 'Mop', tags: [TAG_MOP], cleaningMode: 1 },
+  { mode: 2, label: 'Saugen und Wischen', englishLabel: 'Vacuum and mop', tags: [TAG_VACUUM, TAG_MOP], cleaningMode: 2 },
   {
-    mode: 6, label: 'Saugen und Wischen, leise', tags: [TAG_VACUUM, TAG_MOP, TAG_QUIET],
+    mode: 4, label: 'Saugen, leise', englishLabel: 'Vacuum, quiet', tags: [TAG_VACUUM, TAG_QUIET],
+    cleaningMode: 0, suctionLevel: SUCTION_QUIET,
+  },
+  {
+    mode: 5, label: 'Saugen, maximal', englishLabel: 'Vacuum, maximum', tags: [TAG_VACUUM, TAG_MAX],
+    cleaningMode: 0, suctionLevel: SUCTION_MAX,
+  },
+  {
+    mode: 6, label: 'Saugen und Wischen, leise', englishLabel: 'Vacuum and mop, quiet', tags: [TAG_VACUUM, TAG_MOP, TAG_QUIET],
     cleaningMode: 2, suctionLevel: SUCTION_QUIET,
   },
   {
-    mode: 7, label: 'Saugen und Wischen, maximal', tags: [TAG_VACUUM, TAG_MOP, TAG_MAX],
+    mode: 7, label: 'Saugen und Wischen, maximal', englishLabel: 'Vacuum and mop, maximum', tags: [TAG_VACUUM, TAG_MOP, TAG_MAX],
     cleaningMode: 2, suctionLevel: SUCTION_MAX,
   },
 ];
