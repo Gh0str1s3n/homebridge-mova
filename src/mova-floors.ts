@@ -93,13 +93,45 @@ export class MovaFloors {
 
   // Must run before every start. Room numbers repeat on every map, so with the
   // wrong one the vacuum cleans a different room, or gets lost and does not
-  // find its station. Returns the name of the map if it had to be changed.
-  async prepare(areaIds: readonly number[]): Promise<string | undefined> {
+  // find its station. Returns the name of the map if it was not active before.
+  prepare(areaIds: readonly number[]): Promise<string | undefined> {
+    return this.prepareMap(this.getRooms(areaIds)[0]?.mapId);
+  }
+
+  // The same for the rooms of a preset, which have the numbers of MOVA.
+  async prepareRooms(
+    roomIds: readonly number[],
+    mapId?: number,
+  ): Promise<string | undefined> {
     if (!this.hasSeveralMaps) {
       return undefined;
     }
 
-    const selectedMapId = this.getRooms(areaIds)[0]?.mapId;
+    // Presets of earlier versions do not name their map. It is only certain
+    // when no other map has the same room numbers.
+    const matches = this.maps.filter(map => (mapId === undefined
+      ? roomIds.every(roomId => this.areas.some(({ room }) =>
+        room.id === roomId && room.mapId === map.mapId))
+      : map.mapId === mapId));
+
+    if (matches.length !== 1) {
+      throw new Error(
+        'Die Karte dieser Räume ist nicht eindeutig oder nicht mehr vorhanden. '
+        + 'Bitte die Räume in den Plugin-Einstellungen neu laden, aus dem '
+        + 'Preset entfernen und wieder hinzufügen.',
+      );
+    }
+
+    return this.prepareMap(matches[0]!.mapId);
+  }
+
+  private async prepareMap(
+    selectedMapId: number | undefined,
+  ): Promise<string | undefined> {
+    if (!this.hasSeveralMaps) {
+      return undefined;
+    }
+
     const { chargingStatus, taskStatus } =
       await this.cloud.getVacuumStatus(this.device.did);
     const isRunning = (taskStatus ?? 0) > 0;
@@ -121,13 +153,17 @@ export class MovaFloors {
     const stationMapId = isInStation ? this.stationMapId : undefined;
     const mapId = selectedMapId ?? stationMapId;
 
-    if (mapId === undefined || mapId === this.activeMapId && (
-      stationMapId === undefined || mapId === stationMapId
-    )) {
+    if (mapId === undefined) {
       return undefined;
     }
 
+    const wasActive = mapId === this.activeMapId;
+
     if (isRunning) {
+      if (wasActive) {
+        return undefined;
+      }
+
       throw new Error(
         'Während einer Reinigung kann die Karte nicht gewechselt werden.',
       );
@@ -140,8 +176,11 @@ export class MovaFloors {
       );
     }
 
+    // The active map in the list of MOVA can be outdated. The map is therefore
+    // also selected when it already seems to be active, which changes nothing
+    // in the vacuum if it is.
     await this.activate(mapId);
-    return this.getMapName(mapId);
+    return wasActive ? undefined : this.getMapName(mapId);
   }
 
   private async activate(mapId: number): Promise<void> {

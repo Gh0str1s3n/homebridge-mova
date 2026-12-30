@@ -50,7 +50,7 @@ class Accessory {
 }
 
 // Runs the whole platform with a fake cloud. Nothing contacts MOVA or a robot.
-async function run(t, { devices, config = {}, cached = [], rooms = {}, brokenStatus = [] }) {
+async function run(t, { devices, config = {}, cached = [], rooms = {}, brokenStatus = [], maps }) {
   const dir = await mkdtemp(join(tmpdir(), 'mova-'));
   const commands = [];
   const logs = [];
@@ -65,14 +65,15 @@ async function run(t, { devices, config = {}, cached = [], rooms = {}, brokenSta
   stub('getDevices', async () => devices);
   const getRooms = async device => rooms[device.did] ?? [room(1, `Raum von ${device.did}`)];
   stub('getRooms', getRooms);
-  stub('getMaps', async device => ({ mapCount: 1, currentMapId: 1, rooms: await getRooms(device) }));
+  stub('getMaps', async device => maps?.()
+    ?? { mapCount: 1, currentMapId: 1, rooms: await getRooms(device) });
   stub('getVacuumStatus', async did => {
     if (brokenStatus.includes(did)) throw new Error('kein Status');
     return { state: 13, errorCode: 0, battery: 80 };
   });
   for (const name of [
     'setCustomizedCleaning', 'waitForCustomizedCleaning', 'setCleaningMode',
-    'startCleaning', 'startRoomCleaning', 'pauseCleaning', 'returnToDock', 'setSuctionLevel',
+    'startCleaning', 'startRoomCleaning', 'pauseCleaning', 'returnToDock', 'setSuctionLevel', 'selectMap',
   ]) {
     stub(name, async (...args) => { commands.push([name, ...args]); });
   }
@@ -176,6 +177,36 @@ test('Presets starten nur den zugeordneten Saugroboter', async t => {
   assert.equal(hap.some(accessory => accessory.context.movaPresetId === 'weg'), false);
   assert.ok(logs.some(message => message.includes('„weg“') && message.includes('nicht verfügbar')));
   assert.deepEqual(removed, []);
+});
+
+test('Presets aktivieren die Karte ihrer Räume vor dem Start', async t => {
+  let readable = false;
+  const { hap, commands, logs } = await run(t, {
+    devices: [twoRobots[0]],
+    config: { presets: [{ ...preset('oben'), mapId: 4 }, preset('unklar')] },
+    maps: () => {
+      if (!readable) throw new Error('offline');
+      return {
+        mapCount: 2, currentMapId: 4,
+        rooms: [room(1, 'Küche'), { ...room(1, 'Bad'), mapId: 4 }],
+      };
+    },
+  });
+  const start = id => hap.find(accessory => accessory.context.movaPresetId === id)
+    .getService('switch').getCharacteristic('on').on.set(true);
+  // Without readable maps nothing starts.
+  await assert.rejects(start('oben'), /offline/);
+  assert.deepEqual(commands, []);
+
+  readable = true;
+  await start('oben');
+  assert.deepEqual(commands[0], ['selectMap', 'unten', 4]);
+  assert.equal(commands.at(-1)[0], 'startRoomCleaning');
+
+  commands.length = 0;
+  await assert.rejects(start('unklar'), /nicht eindeutig/);
+  assert.deepEqual(commands, []);
+  assert.ok(logs.some(message => message.includes('Preset-Befehl fehlgeschlagen: „unklar“')));
 });
 
 test('ein nicht lesbarer Saugroboter hält den anderen nicht auf', async t => {

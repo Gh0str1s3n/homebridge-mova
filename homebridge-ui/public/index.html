@@ -377,7 +377,9 @@
     const getPresetRobotId = preset => preset.deviceId ?? getRobots()[0]?.id;
 
     const getPresetRooms = preset => state.roomCatalog.filter(room =>
-      !room.deviceId || room.deviceId === getPresetRobotId(preset));
+      (!room.deviceId || room.deviceId === getPresetRobotId(preset))
+      // Room numbers repeat on every map, so a preset keeps to one of them.
+      && (preset.mapId === undefined || room.mapId === preset.mapId));
 
     const renderRobotChoice = preset => {
       const robots = getRobots();
@@ -561,6 +563,7 @@
         // Room numbers only apply to the vacuum they were read from.
         preset.deviceId = target.value;
         preset.rooms = [];
+        delete preset.mapId;
         renderPresets();
       } else if (
         target.classList.contains('room-setting')
@@ -595,6 +598,11 @@
         const room = getPresetRooms(preset).find(candidate => candidate.id === roomId);
 
         if (room) {
+          // Rooms of an earlier version may belong to another map.
+          if (preset.rooms.length === 0) {
+            preset.mapId = room.mapId;
+          }
+
           preset.rooms.push({
             roomId: room.id,
             roomName: room.name,
@@ -605,6 +613,10 @@
         }
       } else if (target.classList.contains('remove-room')) {
         preset.rooms.splice(roomIndex, 1);
+
+        if (preset.rooms.length === 0) {
+          delete preset.mapId;
+        }
       } else if (target.classList.contains('move-room-up') && roomIndex > 0) {
         [preset.rooms[roomIndex - 1], preset.rooms[roomIndex]] = [
           preset.rooms[roomIndex],

@@ -18,6 +18,7 @@ import {
   MODEL_SUPPORT_REQUEST_URL,
   type ExperimentalModelMode,
 } from './mova-devices.js';
+import { MovaFloors } from './mova-floors.js';
 import { registerMovaMatterVacuum } from './mova-matter.js';
 import {
   createPresetRoomCleaningSelections,
@@ -526,7 +527,7 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
           ),
       ]),
     );
-    const roomIdsByVacuum = await this.loadPresetRoomIds(
+    const floorsByVacuum = await this.loadPresetFloors(
       cloud,
       new Set(presetVacuums.values()),
     );
@@ -558,10 +559,14 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       }
 
       const { device } = vacuum;
-      const currentRoomIds = roomIdsByVacuum.get(vacuum);
-      const missingRoomNames = currentRoomIds?.size
+      const floors = floorsByVacuum.get(vacuum);
+      const missingRoomNames = floors
         ? preset.rooms
-          .filter(room => !currentRoomIds.has(room.roomId))
+          .filter(({ roomId }) => !floors.areas.some(({ room }) =>
+            room.id === roomId
+            && (!floors.hasSeveralMaps
+              || preset.mapId === undefined
+              || preset.mapId === room.mapId)))
           .map(room => room.roomName)
         : [];
 
@@ -631,7 +636,12 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
           }
 
           try {
-            await this.runCleaningPreset(cloud, vacuum, preset);
+            await this.runCleaningPreset(
+              cloud,
+              vacuum,
+              preset,
+              floors,
+            );
           } finally {
             switchService.updateCharacteristic(
               this.api.hap.Characteristic.On,
@@ -666,11 +676,11 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
     }
   }
 
-  private async loadPresetRoomIds(
+  private async loadPresetFloors(
     cloud: MovaCloud,
     vacuums: ReadonlySet<MovaVacuum | undefined>,
-  ): Promise<Map<MovaVacuum, Set<number>>> {
-    const roomIds = new Map<MovaVacuum, Set<number>>();
+  ): Promise<Map<MovaVacuum, MovaFloors>> {
+    const floors = new Map<MovaVacuum, MovaFloors>();
 
     await Promise.all([...vacuums].map(async vacuum => {
       if (!vacuum) {
@@ -678,9 +688,9 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       }
 
       try {
-        const rooms = await cloud.getRooms(vacuum.device);
+        const maps = await cloud.getMaps(vacuum.device);
 
-        roomIds.set(vacuum, new Set(rooms.map(room => room.id)));
+        floors.set(vacuum, new MovaFloors(cloud, vacuum.device, maps));
       } catch (error: unknown) {
         const message = error instanceof Error
           ? error.message
@@ -692,13 +702,14 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
       }
     }));
 
-    return roomIds;
+    return floors;
   }
 
   private async runCleaningPreset(
     cloud: MovaCloud,
     { device, log }: MovaVacuum,
     preset: MovaCleaningPreset,
+    knownFloors: MovaFloors | undefined,
   ): Promise<void> {
     const { did } = device;
     const deviceId = String(did);
@@ -721,6 +732,18 @@ class MovaVacuumPlatform implements DynamicPlatformPlugin {
           getPresetModeLabel(preset.mode)
         }) …`,
       );
+
+      // The maps are missing when they could not be read at startup.
+      const floors = knownFloors
+        ?? new MovaFloors(cloud, device, await cloud.getMaps(device));
+      const newMapName = await floors.prepareRooms(
+        preset.rooms.map(room => room.roomId),
+        preset.mapId,
+      );
+
+      if (newMapName) {
+        log.info(`Karte gewechselt: ${newMapName}.`);
+      }
 
       if (preset.mode === 'automatic') {
         await cloud.setCustomizedCleaning(

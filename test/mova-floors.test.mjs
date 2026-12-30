@@ -95,13 +95,16 @@ function createFloors({ active, docked = false, running = false, fails = false, 
 }
 
 test('Karte vor dem Start: Auswahl, Station und laufende Reinigung', async () => {
-  for (const [options, areas, changedTo] of [
-    [{ active: 4 }, [402], undefined],
+  // The map is also sent when it seems to be active: the list can be outdated.
+  for (const [options, areas, sent, isNew = sent !== undefined] of [
+    [{ active: 4 }, [402], 4, false],
     [{ active: 1 }, [402], 4],
     [{ active: 4 }, [], undefined],
     [{ active: 4, docked: true }, [], 1],
     [{ active: 4, docked: true }, [102], 1],
-    [{ active: 1, docked: true }, [102], undefined],
+    [{ active: 1, docked: true }, [102], 1, false],
+    [{ active: 1, docked: true }, [], 1, false],
+    [{ active: 4, running: true }, [402], undefined],
     // Washing the mop during a run: the vacuum is in the station as well.
     [{ active: 4, docked: true, running: true }, [], undefined],
     [{ active: undefined, running: true }, [], undefined],
@@ -111,8 +114,8 @@ test('Karte vor dem Start: Auswahl, Station und laufende Reinigung', async () =>
     const { floors, selected } = createFloors(options);
     const name = await floors.prepare(areas);
     const label = JSON.stringify([options, areas]);
-    assert.deepEqual(selected, changedTo === undefined ? [] : [changedTo], label);
-    assert.equal(name !== undefined, changedTo !== undefined, label);
+    assert.deepEqual(selected, sent === undefined ? [] : [sent], label);
+    assert.equal(name !== undefined, isNew, label);
   }
 
   for (const [options, areas, error] of [
@@ -137,6 +140,32 @@ test('eine zweite Karte ohne Räume schaltet die Prüfung nicht ab', async () =>
   await floors.prepare([5]);
   assert.deepEqual(selected, [1]);
   assert.equal(floors.findActiveArea(2), 2);
+});
+
+test('Räume eines Presets: Karte wird aktiviert oder bei Unklarheit abgelehnt', async () => {
+  for (const [roomIds, mapId, sent] of [
+    [[2], 1, 1], [[2], 4, 4],
+    // Without a map: only map 1 has room 5, only map 4 has room 3.
+    [[2, 5], undefined, 1], [[3], undefined, 4],
+  ]) {
+    const { floors, selected } = createFloors({ active: 4 });
+    await floors.prepareRooms(roomIds, mapId);
+    assert.deepEqual(selected, [sent]);
+  }
+
+  for (const [roomIds, mapId] of [[[2], undefined], [[1, 5], undefined], [[2], 9]]) {
+    const { floors, selected } = createFloors({ active: 4 });
+    await assert.rejects(floors.prepareRooms(roomIds, mapId), /nicht eindeutig/);
+    assert.deepEqual(selected, []);
+  }
+
+  const { floors, selected } = createFloors({ active: 4, docked: true });
+  await assert.rejects(floors.prepareRooms([2], 4), /Station.*getragen/);
+  assert.deepEqual(selected, []);
+
+  // One map: nothing is checked or sent, as in earlier versions.
+  const single = new MovaFloors({}, { did: '1' }, { mapCount: 1, rooms: ground.rooms });
+  assert.equal(await single.prepareRooms([9], 7), undefined);
 });
 
 async function publish(t) {
@@ -201,7 +230,7 @@ test('Apple Home: alle Karten, richtige Raumnummern und Kartenwechsel beim Start
 
   await home.select([402]);
   await home.start();
-  assert.deepEqual(home.calls.splice(0).map(call => call.slice(0, 2)), [['rooms', [2]]]);
+  assert.deepEqual(home.calls.splice(0).map(call => call.slice(0, 2)), [['map', 4], ['rooms', [2]]]);
 
   await home.select([102, 105]);
   await home.start();

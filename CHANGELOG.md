@@ -7,6 +7,9 @@
 - **Several maps:** the rooms of every saved map are available in Apple Home.
   The plugin activates the right map before a start, and uses the map of the
   station when the vacuum is docked. Requested in issue #2
+- **Presets with several maps:** a preset remembers the map of its rooms and
+  activates it before the start. A preset of an earlier version is refused when
+  its room numbers exist on more than one map; add its rooms again to fix it
 
 ## 1.4.0 - 2026-12-29
 

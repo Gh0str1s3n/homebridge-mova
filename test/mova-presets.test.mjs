@@ -40,6 +40,18 @@ test('behält die konfigurierte Raumreihenfolge im MOVA-Auftrag', () => {
   );
 });
 
+test('übernimmt die Karte eines Presets nur mit gültiger Nummer', () => {
+  const rooms = [{ roomId: 1, roomName: 'Bad' }];
+  const [first, second, third] = parseMovaCleaningPresets([
+    { id: 'a', name: 'a', mode: 0, rooms, mapId: 4 },
+    { id: 'b', name: 'b', mode: 0, rooms, mapId: null },
+    { id: 'c', name: 'c', mode: 0, rooms },
+  ]);
+  assert.equal(first.mapId, 4);
+  assert.equal('mapId' in second, false);
+  assert.equal('mapId' in third, false);
+});
+
 test('entfernt doppelte Räume und ungültige Presets', () => {
   const presets = parseMovaCleaningPresets([
     {

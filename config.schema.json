@@ -140,6 +140,9 @@
             "deviceId": {
               "type": "string"
             },
+            "mapId": {
+              "type": "integer"
+            },
             "mode": {
               "oneOf": [
                 {
