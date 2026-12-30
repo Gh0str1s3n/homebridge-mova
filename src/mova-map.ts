@@ -6,6 +6,8 @@ export interface MovaRoom {
   id: number;
   name: string;
   mapId: number;
+  // Only set when the rooms of several maps are combined.
+  mapName?: string;
   type: number | null;
   index: number | null;
   cleaningSettings?: MovaRoomCleaningSettings;
@@ -23,6 +25,7 @@ interface RoomNames {
   // Room types of the MOVA app, starting with type 1.
   types: readonly string[];
   unnamed: string;
+  unnamedMap: string;
 }
 
 const ROOM_NAMES: Readonly<Record<MovaLanguage, RoomNames>> = {
@@ -34,6 +37,7 @@ const ROOM_NAMES: Readonly<Record<MovaLanguage, RoomNames>> = {
       'Freizeitbereich', 'Schlafzimmer',
     ],
     unnamed: 'Raum',
+    unnamedMap: 'Karte',
   },
   en: {
     types: [
@@ -43,6 +47,7 @@ const ROOM_NAMES: Readonly<Record<MovaLanguage, RoomNames>> = {
       'Recreation Area', 'Bedroom',
     ],
     unnamed: 'Room',
+    unnamedMap: 'Map',
   },
   fr: {
     types: [
@@ -52,6 +57,7 @@ const ROOM_NAMES: Readonly<Record<MovaLanguage, RoomNames>> = {
       'Espace de loisirs', 'Chambre',
     ],
     unnamed: 'Pièce',
+    unnamedMap: 'Carte',
   },
 };
 
@@ -176,10 +182,26 @@ function decodeRoomCleaningSettings(
   };
 }
 
+export interface MovaStoredMap {
+  id: number;
+  // Only the map of the floor with the station contains its position.
+  hasStation: boolean;
+  rooms: MovaRoom[];
+}
+
 export function decodeMovaRooms(
   encodedMap: string,
   language: MovaLanguage = 'de',
 ): MovaRoom[] {
+  return decodeMovaMap(encodedMap, language).rooms;
+}
+
+const UNKNOWN_POSITION = 32767;
+
+export function decodeMovaMap(
+  encodedMap: string,
+  language: MovaLanguage = 'de',
+): MovaStoredMap {
   if (!encodedMap || encodedMap.includes(',')) {
     throw new Error(
       'Das Format der gespeicherten MOVA-Karte wird nicht unterstützt.',
@@ -244,7 +266,7 @@ export function decodeMovaRooms(
     }
   }
 
-  return withUniqueRoomNames([...roomIds]
+  const rooms = withUniqueRoomNames([...roomIds]
     .sort((a, b) => a - b)
     .map((roomId): MovaRoom => {
       const segment = expandedData.seg_inf?.[String(roomId)];
@@ -276,6 +298,13 @@ export function decodeMovaRooms(
         ...(cleaningSettings ? { cleaningSettings } : {}),
       };
     }));
+
+  return {
+    id: mapId,
+    hasStation: map.readInt16LE(11) !== UNKNOWN_POSITION
+      && map.readInt16LE(13) !== UNKNOWN_POSITION,
+    rooms,
+  };
 }
 
 // Matter rejects the whole vacuum when two rooms have the same name.
@@ -298,6 +327,54 @@ export function withUniqueRoomNames(rooms: readonly MovaRoom[]): MovaRoom[] {
     usedNames.add(name);
     return name === room.name ? room : { ...room, name };
   });
+}
+
+const MAX_MAP_NAME_LENGTH = 60;
+
+// Combines the rooms of several floors. Rooms with the same name on different
+// maps get the name of their map, so they can be told apart in every app.
+export function combineMovaMaps(
+  maps: ReadonlyArray<Pick<MovaStoredMap, 'id' | 'rooms'> & { name?: string }>,
+  language: MovaLanguage = 'de',
+): MovaRoom[] {
+  // MOVA changes the order of the list with the active map.
+  const usableMaps = [...new Map(
+    maps
+      .filter(map => map.rooms.length > 0)
+      .map(map => [map.id, map]),
+  ).values()].sort((a, b) => a.id - b.id);
+
+  if (usableMaps.length < 2) {
+    return usableMaps[0]?.rooms ?? [];
+  }
+
+  const mapCountByRoomName = new Map<string, number>();
+
+  for (const { name } of usableMaps.flatMap(map => map.rooms)) {
+    mapCountByRoomName.set(name, (mapCountByRoomName.get(name) ?? 0) + 1);
+  }
+
+  const usedMapNames = new Set<string>();
+
+  return withUniqueRoomNames(usableMaps.flatMap(({ name, rooms }, index) => {
+    const baseName = name?.trim().slice(0, MAX_MAP_NAME_LENGTH).trim()
+      || `${ROOM_NAMES[language].unnamedMap} ${index + 1}`;
+    let mapName = baseName;
+
+    for (let number = 2; usedMapNames.has(mapName); number += 1) {
+      mapName = `${baseName} ${number}`;
+    }
+
+    usedMapNames.add(mapName);
+
+    return rooms.map(room => ({
+      ...room,
+      mapName,
+      name: mapCountByRoomName.get(room.name)! > 1
+        ? `${room.name} (${mapName})`
+        : room.name,
+    }));
+  }));
 }
 
 export interface MovaRobotLocation {

@@ -86,7 +86,7 @@ async function currentAreas(location, status = { state: 12, taskStatus: 3 }) {
       },
     },
   }, { info() {}, warn() {}, error() {}, debug() {} }, {
-    getRooms: async () => [{ id: 2, name: 'Flur', mapId: 1 }],
+    getMaps: async () => ({ mapCount: 1, currentMapId: 1, rooms: [{ id: 2, name: 'Flur', mapId: 1 }] }),
     getVacuumStatus: async () => status,
     getRobotLocation: location,
   }, { did: '1', model: 'm' }, { load: async () => [], save: async () => {} });

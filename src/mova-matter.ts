@@ -7,10 +7,11 @@ import type {
 import type {
   MovaCloud,
   MovaDevice,
-  MovaRoom,
+  MovaMaps,
   MovaVacuumStatus,
 } from './mova-cloud.js';
 import { getMovaFault, type MovaFaultResult } from './mova-faults.js';
+import { MovaFloors } from './mova-floors.js';
 import { withUniqueRoomNames } from './mova-map.js';
 import type { MovaRoomStore } from './mova-start.js';
 
@@ -249,10 +250,11 @@ async function loadRooms(
   device: MovaDevice,
   roomStore: MovaRoomStore,
   retryDelays: readonly number[],
-): Promise<MovaRoom[]> {
+): Promise<Pick<MovaMaps, 'rooms'> & Partial<MovaMaps>> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const rooms = await cloud.getRooms(device);
+      const maps = await cloud.getMaps(device);
+      const { rooms } = maps;
 
       log.info(
         `${rooms.length} MOVA-Räume für Apple Home geladen: ${
@@ -266,7 +268,7 @@ async function loadRooms(
         log.warn('MOVA-Räume konnten nicht zwischengespeichert werden.');
       }
 
-      return rooms;
+      return maps;
     } catch (error: unknown) {
       const message = error instanceof Error
         ? error.message
@@ -296,7 +298,7 @@ async function loadRooms(
       : 'Der Saugroboter wird ohne Raumauswahl veröffentlicht.',
   );
 
-  return savedRooms;
+  return { rooms: savedRooms };
 }
 
 export async function registerMovaMatterVacuum(
@@ -328,7 +330,7 @@ export async function registerMovaMatterVacuum(
     `${PLUGIN_NAME}:${String(device.did)}`,
   );
 
-  const rooms = await loadRooms(
+  const maps = await loadRooms(
     log,
     cloud,
     device,
@@ -336,18 +338,25 @@ export async function registerMovaMatterVacuum(
     roomRetryDelays,
   );
 
-  const roomById = new Map(
-    rooms.map(room => [room.id, room]),
-  );
+  const { rooms } = maps;
+  const floors = new MovaFloors(cloud, device, maps);
+
+  if (floors.hasSeveralMaps) {
+    log.info(
+      `MOVA-Karten mit Räumen: ${
+        floors.maps.map(map => map.name).join(', ')
+      }. Aktiv: ${floors.activeMapName}.`,
+    );
+  }
 
   let selectedCleaningMode = 2;
-  let selectedRoomIds: number[] = [];
+  let selectedAreaIds: number[] = [];
   let modeWriteProtectedUntil = 0;
   let statusUpdateRunning = false;
   let lastStatusSignature = '';
   let statusErrorWasLogged = false;
   let lastFaultLabel: string | undefined;
-  let currentRoomId: number | null = null;
+  let currentAreaId: number | null = null;
   let locationRequestRunning = false;
   let locationErrorWasLogged = false;
   let vacuumIsCleaning = false;
@@ -436,6 +445,8 @@ export async function registerMovaMatterVacuum(
         // Started in the MOVA app: the rooms are added as they are reached.
         progress.start([]);
         runWasCancelled = false;
+        // It may also run on another map than the last time.
+        await floors.refresh().catch(() => undefined);
       }
 
       runWasSeen = true;
@@ -448,20 +459,20 @@ export async function registerMovaMatterVacuum(
     await publishProgress();
   };
 
-  const setCurrentRoom = async (roomId: number | null): Promise<void> => {
-    if (roomId === currentRoomId) {
+  const setCurrentRoom = async (areaId: number | null): Promise<void> => {
+    if (areaId === currentAreaId) {
       return;
     }
 
     await matter.updateAccessoryState(
       uuid,
       'serviceArea',
-      { currentArea: roomId },
+      { currentArea: areaId },
     );
-    currentRoomId = roomId;
+    currentAreaId = areaId;
 
-    if (roomId !== null) {
-      log.info(`${displayName} ist jetzt hier: ${roomById.get(roomId)?.name}.`);
+    if (areaId !== null) {
+      log.info(`${displayName} ist jetzt hier: ${floors.getArea(areaId)?.room.name}.`);
     }
   };
 
@@ -478,16 +489,17 @@ export async function registerMovaMatterVacuum(
       const isCurrent = location?.timestamp === undefined
         || Date.now() - location.timestamp <= LIVE_MAP_MAX_AGE_MS;
 
+      const areaId = location && floors.findActiveArea(location.roomId);
+
       // Without a clear answer the last known room stays. The run may also
       // have ended while the map was loading.
       if (
-        location
+        areaId !== undefined
         && isCurrent
         && vacuumIsCleaning
-        && roomById.has(location.roomId)
       ) {
-        await setCurrentRoom(location.roomId);
-        progress.visit(location.roomId);
+        await setCurrentRoom(areaId);
+        progress.visit(areaId);
         await publishProgress();
       }
 
@@ -796,14 +808,9 @@ export async function registerMovaMatterVacuum(
       ...(rooms.length > 0
         ? {
           serviceArea: {
-            supportedMaps: [
-              {
-                mapId: rooms[0]?.mapId ?? 1,
-                name: 'Zuhause',
-              },
-            ],
-            supportedAreas: rooms.map(room => ({
-              areaId: room.id,
+            supportedMaps: [...floors.maps],
+            supportedAreas: floors.areas.map(({ areaId, room }) => ({
+              areaId,
               mapId: room.mapId,
               areaInfo: {
                 locationInfo: {
@@ -827,9 +834,9 @@ export async function registerMovaMatterVacuum(
       rvcRunMode: {
         changeToMode: async ({ newMode }) => {
           if (newMode === 1) {
-            const selectedRoomNames = selectedRoomIds
-              .map(roomId => roomById.get(roomId)?.name)
-              .filter((name): name is string => Boolean(name));
+            const areaIds = [...selectedAreaIds];
+            const selectedRoomNames = floors.getRooms(areaIds)
+              .map(room => room.name);
             const settingsNote = roomSettings.isActive()
               ? ' (mit Raumeinstellungen)'
               : '';
@@ -840,6 +847,12 @@ export async function registerMovaMatterVacuum(
             await execute(
               commandDescription,
               () => roomSettings.runInOrder(async () => {
+                const newMapName = await floors.prepare(areaIds);
+
+                if (newMapName) {
+                  log.info(`Karte gewechselt: ${newMapName}.`);
+                }
+
                 const useRoomSettings = roomSettings.isActive();
 
                 if (useRoomSettings) {
@@ -853,15 +866,17 @@ export async function registerMovaMatterVacuum(
                   useRoomSettings,
                 );
 
-                if (selectedRoomIds.length > 0) {
+                if (areaIds.length > 0) {
+                  const roomIds = floors.getRooms(areaIds)
+                    .map(room => room.id);
                   const { suctionLevel, waterVolume } =
                     await cloud.getVacuumStatus(device.did);
 
                   await cloud.startRoomCleaning(
                     device.did,
-                    selectedRoomIds,
+                    roomIds,
                     createStandardRoomCleaningSelections(
-                      selectedRoomIds,
+                      roomIds,
                       getMovaMode(selectedCleaningMode)?.suctionLevel
                         ?? suctionLevel
                         ?? 1,
@@ -875,9 +890,9 @@ export async function registerMovaMatterVacuum(
             );
 
             progress.start(
-              selectedRoomIds.length > 0
-                ? selectedRoomIds
-                : rooms.map(room => room.id),
+              areaIds.length > 0
+                ? areaIds
+                : floors.getActiveAreaIds(),
             );
             runStartedHere = true;
             runWasSeen = false;
@@ -962,21 +977,37 @@ export async function registerMovaMatterVacuum(
         ? {
           serviceArea: {
             selectAreas: async ({ newAreas }) => {
-              const invalidRoomIds = newAreas.filter(
-                roomId => !roomById.has(roomId),
+              const invalidAreaIds = newAreas.filter(
+                areaId => !floors.getArea(areaId),
               );
 
-              if (invalidRoomIds.length > 0) {
+              if (invalidAreaIds.length > 0) {
                 throw new matter.status.ConstraintError(
-                  `Unbekannte MOVA-Raum-ID: ${invalidRoomIds.join(', ')}`,
+                  `Unbekannte MOVA-Raum-ID: ${invalidAreaIds.join(', ')}`,
                 );
               }
 
-              selectedRoomIds = [...new Set(newAreas)];
+              const newAreaIds = [...new Set(newAreas)];
 
-              const selectedNames = selectedRoomIds
-                .map(roomId => roomById.get(roomId)?.name)
-                .filter((name): name is string => Boolean(name));
+              // The vacuum can only clean one floor at a time. Selecting every
+              // room of the home means a complete cleaning of the active one.
+              if (!floors.areOnOneMap(newAreaIds)) {
+                if (newAreaIds.length < floors.areas.length) {
+                  log.warn(
+                    'Raumauswahl abgelehnt: Die Räume liegen auf verschiedenen Karten.',
+                  );
+                  throw new matter.status.ConstraintError(
+                    'The rooms are on different maps.',
+                  );
+                }
+
+                newAreaIds.length = 0;
+              }
+
+              selectedAreaIds = newAreaIds;
+
+              const selectedNames = floors.getRooms(selectedAreaIds)
+                .map(room => room.name);
 
               log.info(
                 selectedNames.length > 0
@@ -988,7 +1019,7 @@ export async function registerMovaMatterVacuum(
                 void matter.updateAccessoryState(
                   uuid,
                   'serviceArea',
-                  { selectedAreas: [...selectedRoomIds] },
+                  { selectedAreas: [...selectedAreaIds] },
                 ).catch((error: unknown) => {
                   const message = error instanceof Error
                     ? error.message

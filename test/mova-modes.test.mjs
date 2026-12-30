@@ -80,7 +80,7 @@ async function setup(first) {
   let accessory;
   const record = name => async (_did, ...args) => { calls.push([name, ...args]); };
   const cloud = {
-    getRooms: async () => [{ id: 2, name: 'Flur', mapId: 1 }, { id: 3, name: 'Küche', mapId: 1 }],
+    getMaps: async () => ({ mapCount: 1, currentMapId: 1, rooms: [{ id: 2, name: 'Flur', mapId: 1 }, { id: 3, name: 'Küche', mapId: 1 }] }),
     getVacuumStatus: async () => status,
     getRobotLocation: async () => ({ roomId: 2 }),
     setCustomizedCleaning: record('custom'),
