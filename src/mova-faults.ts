@@ -1,4 +1,5 @@
 import type { MovaVacuumStatus } from './mova-cloud.js';
+import { text } from './mova-text.js';
 
 // Error identifiers of the Matter RVC Operational State cluster.
 export const MATTER_ERROR = {
@@ -21,7 +22,7 @@ export const MATTER_ERROR = {
 
 interface MovaFault {
   matterError: number;
-  label: string;
+  label: readonly [german: string, english: string];
   // Water only matters while mopping; a vacuum-only run must stay available.
   needsMopping?: boolean;
   // Unlike a physical problem, this may be part of a normal run. It is only
@@ -43,33 +44,33 @@ const FAULTS = new Map<number, MovaFault>([
   ...faults(
     [1, 3, 4, 5, 6, 17, 18, 25, 47, 63, 64, 80, 81, 82, 90, 91, 92, 93, 94,
       95, 96, 97, 98, 99, 200, 226],
-    { matterError: MATTER_ERROR.stuck, label: 'Roboter steckt fest' },
+    { matterError: MATTER_ERROR.stuck, label: ['Roboter steckt fest', 'The vacuum is stuck'] },
   ),
   ...faults(
     [2, 24, 48, 56],
-    { matterError: MATTER_ERROR.sensorObscured, label: 'Sensor verdeckt oder gestört' },
+    { matterError: MATTER_ERROR.sensorObscured, label: ['Sensor verdeckt oder gestört', 'Sensor covered or faulty'] },
   ),
   ...faults(
     [15, 16, 31, 32, 228],
-    { matterError: MATTER_ERROR.wheelsJammed, label: 'Rad blockiert' },
+    { matterError: MATTER_ERROR.wheelsJammed, label: ['Rad blockiert', 'Wheel blocked'] },
   ),
   ...faults(
     [12, 13],
-    { matterError: MATTER_ERROR.brushJammed, label: 'Bürste blockiert' },
+    { matterError: MATTER_ERROR.brushJammed, label: ['Bürste blockiert', 'Brush blocked'] },
   ),
   ...faults(
     [8],
-    { matterError: MATTER_ERROR.dustBinMissing, label: 'Staubbehälter fehlt' },
+    { matterError: MATTER_ERROR.dustBinMissing, label: ['Staubbehälter fehlt', 'Dust bin missing'] },
   ),
   ...faults(
     [11, 101, 104, 121],
-    { matterError: MATTER_ERROR.dustBinFull, label: 'Staubbehälter oder Staubbeutel voll' },
+    { matterError: MATTER_ERROR.dustBinFull, label: ['Staubbehälter oder Staubbeutel voll', 'Dust bin or dust bag full'] },
   ),
   ...faults(
     [10, 107, 213],
     {
       matterError: MATTER_ERROR.waterTankEmpty,
-      label: 'Frischwassertank leer',
+      label: ['Frischwassertank leer', 'Clean water tank empty'],
       needsMopping: true,
     },
   ),
@@ -77,7 +78,7 @@ const FAULTS = new Map<number, MovaFault>([
     [9, 105],
     {
       matterError: MATTER_ERROR.waterTankMissing,
-      label: 'Frischwassertank fehlt',
+      label: ['Frischwassertank fehlt', 'Clean water tank missing'],
       needsMopping: true,
     },
   ),
@@ -85,7 +86,7 @@ const FAULTS = new Map<number, MovaFault>([
     [86, 106, 108, 214],
     {
       matterError: MATTER_ERROR.dirtyWaterTankFull,
-      label: 'Schmutzwassertank voll oder nicht eingesetzt',
+      label: ['Schmutzwassertank voll oder nicht eingesetzt', 'Dirty water tank full or not inserted'],
       needsMopping: true,
     },
   ),
@@ -93,7 +94,7 @@ const FAULTS = new Map<number, MovaFault>([
     [76],
     {
       matterError: MATTER_ERROR.dirtyWaterTankMissing,
-      label: 'Schmutzwassertank fehlt',
+      label: ['Schmutzwassertank fehlt', 'Dirty water tank missing'],
       needsMopping: true,
     },
   ),
@@ -101,19 +102,19 @@ const FAULTS = new Map<number, MovaFault>([
     [69, 70, 215],
     {
       matterError: MATTER_ERROR.mopPadMissing,
-      label: 'Wischmopp fehlt',
+      label: ['Wischmopp fehlt', 'Mop pad missing'],
       needsMopping: true,
     },
   ),
   ...faults(
     [19, 1000],
-    { matterError: MATTER_ERROR.dockNotFound, label: 'Station nicht gefunden' },
+    { matterError: MATTER_ERROR.dockNotFound, label: ['Station nicht gefunden', 'Station not found'] },
   ),
   ...faults(
     [20, 75],
     {
       matterError: MATTER_ERROR.lowBattery,
-      label: 'Akku zu schwach',
+      label: ['Akku zu schwach', 'Battery too low'],
       onlyWhenStopped: true,
     },
   ),
@@ -141,10 +142,12 @@ export function getMovaFault(
 
   if (stoppedWithError) {
     return fault
-      ? { matterError: fault.matterError, label: fault.label }
+      ? { matterError: fault.matterError, label: text(...fault.label) }
       : {
         matterError: MATTER_ERROR.unableToComplete,
-        label: code > 0 ? `MOVA-Fehler ${code}` : 'Reinigung abgebrochen',
+        label: code > 0
+          ? text(`MOVA-Fehler ${code}`, `MOVA error ${code}`)
+          : text('Reinigung abgebrochen', 'Cleaning aborted'),
       };
   }
 
@@ -157,5 +160,5 @@ export function getMovaFault(
     return undefined;
   }
 
-  return { matterError: fault.matterError, label: fault.label };
+  return { matterError: fault.matterError, label: text(...fault.label) };
 }

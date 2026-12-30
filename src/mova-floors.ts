@@ -1,4 +1,5 @@
 import type { MovaCloud, MovaDevice, MovaMaps, MovaRoom } from './mova-cloud.js';
+import { text } from './mova-text.js';
 
 const AREAS_PER_MAP = 100;
 const MAP_CHECK_ATTEMPTS = 8;
@@ -116,9 +117,14 @@ export class MovaFloors {
 
     if (matches.length !== 1) {
       throw new Error(
-        'Die Karte dieser Räume ist nicht eindeutig oder nicht mehr vorhanden. '
-        + 'Bitte die Räume in den Plugin-Einstellungen neu laden, aus dem '
-        + 'Preset entfernen und wieder hinzufügen.',
+        text(
+          'Die Karte dieser Räume ist nicht eindeutig oder nicht mehr vorhanden. '
+          + 'Bitte die Räume in den Plugin-Einstellungen neu laden, aus dem '
+          + 'Preset entfernen und wieder hinzufügen.',
+          'The map of these rooms is not clear or no longer exists. Please load '
+          + 'the rooms again in the plugin settings, remove them from the preset '
+          + 'and add them again.',
+        ),
       );
     }
 
@@ -165,14 +171,21 @@ export class MovaFloors {
       }
 
       throw new Error(
-        'Während einer Reinigung kann die Karte nicht gewechselt werden.',
+        text(
+          'Während einer Reinigung kann die Karte nicht gewechselt werden.',
+          'The map cannot be changed during a cleaning.',
+        ),
       );
     }
 
     if (stationMapId !== undefined && mapId !== stationMapId) {
       throw new Error(
-        'Der Saugroboter steht in der Station auf einer anderen Karte. '
-        + `Für „${this.getMapName(mapId)}“ muss er zuerst dorthin getragen werden.`,
+        text(
+          'Der Saugroboter steht in der Station auf einer anderen Karte. '
+          + `Für „${this.getMapName(mapId)}“ muss er zuerst dorthin getragen werden.`,
+          'The vacuum is in its station on another map. '
+          + `To clean "${this.getMapName(mapId)}", carry it there first.`,
+        ),
       );
     }
 
@@ -198,13 +211,20 @@ export class MovaFloors {
     }
 
     throw new Error(
-      `Die Karte „${this.getMapName(mapId)}“ konnte nicht aktiviert werden. `
-      + 'Die Reinigung wurde nicht gestartet.',
+      text(
+        `Die Karte „${this.getMapName(mapId)}“ konnte nicht aktiviert werden. `
+        + 'Die Reinigung wurde nicht gestartet.',
+        `The map "${this.getMapName(mapId)}" could not be activated. `
+        + 'The cleaning was not started.',
+      ),
     );
   }
 
   private getMapName(mapId: number | undefined): string {
     return this.maps.find(map => map.mapId === mapId)?.name
-      ?? (mapId === undefined ? 'unbekannt' : `Karte ${mapId}`);
+      ?? (mapId === undefined ? text('unbekannt', 'unknown') : text(
+        `Karte ${mapId}`,
+        `map ${mapId}`,
+      ));
   }
 }

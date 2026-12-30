@@ -314,6 +314,6 @@ test('platform passes Canadian config, logs safe errors and keeps V50 diagnostic
   await instance.publishMatterVacuums();
   assert.equal(logs.join('\n').includes('PRIVATE'), false);
   assert.ok(logs.some(line => line.includes('MOVA cloud diagnostic:')));
-  assert.ok(logs.some(line => line.includes('Bereinigter MOVA-Diagnosebericht')));
+  assert.ok(logs.some(line => line.includes('Sanitized MOVA diagnostic report')));
   assert.equal(calls.length, 4);
 });

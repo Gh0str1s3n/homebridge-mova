@@ -115,10 +115,11 @@ Use the Homebridge plugin settings and enter:
 - **MOVA cloud region:** the cloud used by the account; defaults to `eu`
 - **MOVA account country:** the two-letter country code used in MOVAhome;
   required for non-EU regions, defaults to `DE` only when omitted in EU
-- **Language of cloud requests and room names:** `auto`, `en`, `de` or `fr`.
+- **Language of cloud requests, room names and logs:** `auto`, `en`, `de` or `fr`.
   Rooms with a standard name from the MOVA app appear in this language in Apple
   Home. Names you typed yourself stay as they are. `auto` means German for
-  EU/Germany and English otherwise
+  EU/Germany and English otherwise. Log messages are available in German and
+  English; French uses the English ones
 - **Unknown MOVA model support:** leave disabled for tested devices; use the
   read-only diagnostic mode when helping to add a new model
 
@@ -203,8 +204,8 @@ the login form and encrypted regional header. `auto` preserves the historical
 EU/DE combination (German request language, English regional-header language);
 other account combinations use English. An explicit `en`, `de` or `fr` uses
 that language in both places. The settings page follows the Homebridge UI
-language (German or English); German operational log messages are not
-translated.
+language (German or English). Log messages are German when the plugin language
+is German, and English otherwise.
 
 There is no automatic search across regions and no automatic retry of a failed
 login. An authenticated API request rejected with HTTP 401/403 may trigger one

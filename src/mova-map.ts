@@ -1,6 +1,7 @@
 import { inflateSync } from 'node:zlib';
 
 import type { MovaLanguage } from './mova-region.js';
+import { text } from './mova-text.js';
 
 export interface MovaRoom {
   id: number;
@@ -204,7 +205,10 @@ export function decodeMovaMap(
 ): MovaStoredMap {
   if (!encodedMap || encodedMap.includes(',')) {
     throw new Error(
-      'Das Format der gespeicherten MOVA-Karte wird nicht unterstützt.',
+      text(
+        'Das Format der gespeicherten MOVA-Karte wird nicht unterstützt.',
+        'The format of the saved MOVA map is not supported.',
+      ),
     );
   }
 
@@ -215,7 +219,7 @@ export function decodeMovaMap(
   const map = inflateSync(compressed);
 
   if (map.length < 27) {
-    throw new Error('Die MOVA-Karte ist unvollständig.');
+    throw new Error(text('Die MOVA-Karte ist unvollständig.', 'The MOVA map is incomplete.'));
   }
 
   const mapId = map.readInt16LE(0);
@@ -232,7 +236,10 @@ export function decodeMovaMap(
     || map.length < metadataOffset
   ) {
     throw new Error(
-      'Die MOVA-Karte enthält kein vollständiges Raumabbild.',
+      text(
+        'Die MOVA-Karte enthält kein vollständiges Raumabbild.',
+        'The MOVA map contains no complete room image.',
+      ),
     );
   }
 
