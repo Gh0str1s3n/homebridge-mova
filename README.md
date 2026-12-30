@@ -26,6 +26,8 @@ These models are enabled as well, because their owners confirmed them:
 - **MOVA E30 Ultra** (`dreame.vacuum.r2427a`) and **MOVA E50 Pro Ultra**
   (`mova.vacuum.r6710a`) in
   [issue #4](https://github.com/Gh0str1s3n/homebridge-mova/issues/4)
+- **MOVA P50 Pro Ultra** (`mova.vacuum.r2475h`) in
+  [issue #8](https://github.com/Gh0str1s3n/homebridge-mova/issues/8)
 
 If a vacuum ignores the cleaning mode chosen in Apple Home, turn off CleanGenius
 in the MOVAhome app, because CleanGenius selects the cleaning mode itself.
@@ -42,7 +44,7 @@ Being listed here does not enable a model or claim compatibility.
 
 | Product | Known model identifiers |
 | --- | --- |
-| MOVA P50 Pro Ultra | `r2475a`, `r2475h`, `r2475t`, `r9416d`, `r2587a` |
+| MOVA P50 Pro Ultra | `r2475a`, `r2475t`, `r9416d`, `r2587a` |
 | MOVA P50 Ultra | `r2519a` |
 | MOVA P50s Ultra | `r9427h` |
 | MOVA P50 Standard | `r9416`, `r94745`, `r94165` |
@@ -263,8 +265,8 @@ app.
 
 - Select rooms of one map at a time. A selection across maps is refused.
 - Before every start, the plugin activates the map of the selected rooms, even if
-  it already seems to be active. Rooms are not cleaned if that fails. The vacuum must be carried to
-  the other floor by hand.
+  it already seems to be active. Rooms are not cleaned if that fails. The vacuum
+  must be carried to the other floor by hand.
 - In its station, the vacuum cleans the floor of the station, whatever map is
   active in the MOVA app. Rooms of another floor are refused until it has been
   carried there.

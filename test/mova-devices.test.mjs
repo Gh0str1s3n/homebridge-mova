@@ -16,7 +16,7 @@ test('unterscheidet getestete, unbekannte und fremde Gerätemodelle', () => {
   assert.equal(isTestedMovaModel('mova.vacuum.r5732a'), true);
   for (const model of [
     'mova.vacuum.r2491a', 'mova.vacuum.r9540h',
-    'dreame.vacuum.r2427a', 'mova.vacuum.r6710a',
+    'dreame.vacuum.r2427a', 'mova.vacuum.r6710a', 'mova.vacuum.r2475h',
   ]) {
     assert.equal(isTestedMovaModel(model), true);
     assert.equal(isMovaVacuumModel(model), true);

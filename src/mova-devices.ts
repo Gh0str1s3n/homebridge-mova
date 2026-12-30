@@ -11,6 +11,7 @@ export const MODEL_SUPPORT_REQUEST_URL =
 // P10 Pro Ultra: https://github.com/Gh0str1s3n/homebridge-mova/issues/7
 // Z60 Ultra Roller Complete: https://github.com/Gh0str1s3n/homebridge-mova/issues/12
 // E30 Ultra, E50 Pro Ultra: https://github.com/Gh0str1s3n/homebridge-mova/issues/4
+// P50 Pro Ultra: https://github.com/Gh0str1s3n/homebridge-mova/issues/8
 export const TESTED_MOVA_MODELS = [
   'mova.vacuum.r9504a',
   'mova.vacuum.r5732a',
@@ -18,6 +19,7 @@ export const TESTED_MOVA_MODELS = [
   'mova.vacuum.r9540h',
   'dreame.vacuum.r2427a',
   'mova.vacuum.r6710a',
+  'mova.vacuum.r2475h',
 ] as const;
 
 export interface MovaModelCandidate {
@@ -36,7 +38,6 @@ export const KNOWN_UNTESTED_MOVA_MODELS = [
     name: 'MOVA P50 Pro Ultra',
     models: [
       'mova.vacuum.r2475a',
-      'mova.vacuum.r2475h',
       'mova.vacuum.r2475t',
       'mova.vacuum.r9416d',
       'mova.vacuum.r2587a',

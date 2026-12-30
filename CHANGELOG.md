@@ -1,15 +1,31 @@
 # Changelog
 
-## Unreleased
+## 1.5.0-beta.0 - 2026-12-30
 
 ### Added
 
 - **Several maps:** the rooms of every saved map are available in Apple Home.
   The plugin activates the right map before a start, and uses the map of the
-  station when the vacuum is docked. Requested in issue #2
+  station when the vacuum is docked. Developed by @aRamadi in pull request #14,
+  requested in issue #2
 - **Presets with several maps:** a preset remembers the map of its rooms and
   activates it before the start. A preset of an earlier version is refused when
   its room numbers exist on more than one map; add its rooms again to fix it
+- **MOVA P50 Pro Ultra** (`mova.vacuum.r2475h`) works without experimental model
+  support. Confirmed by @aRamadi and @mibaxx in issue #8
+
+### Upgrade notes
+
+- With one map, room numbers, automations and presets stay as they are
+- With rooms on several maps, automations that use single rooms must be set
+  again, because the rooms get new numbers
+
+### Known limitations
+
+- Changing the map was tested on a docked P50 Pro Ultra. A cleaning on another
+  floor has not been confirmed yet
+- If MOVA keeps reporting the previous map after a change, the cleaning is not
+  started
 
 ## 1.4.0 - 2026-12-29
 
